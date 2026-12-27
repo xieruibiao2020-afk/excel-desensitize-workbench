@@ -1,0 +1,70 @@
+{
+  "preset_name": "人事与行政部 · 考勤/花名册/绩效薪酬底表脱敏拆表",
+  "header_detect": {
+    "max_scan_rows": 20,
+    "seq_keywords": [
+      "序号",
+      "工号",
+      "员工编号",
+      "姓名",
+      "编号"
+    ],
+    "split_col_keywords": [
+      "部门",
+      "一级部门",
+      "二级部门",
+      "所属部门",
+      "中心",
+      "成本中心"
+    ],
+    "sub_header_keywords": [
+      "应出勤",
+      "实出勤",
+      "基本工资",
+      "绩效",
+      "实发",
+      "扣款"
+    ]
+  },
+  "dirty_col_rules": {
+    "stop_before_regex": "^(核算草稿|临时调整\\d*|内部批注)",
+    "end_after_keywords": [
+      "备注",
+      "说明",
+      "考核说明"
+    ],
+    "manual_max_col": null
+  },
+  "footer_keywords": [
+    "合计",
+    "总计",
+    "小计",
+    "人数合计",
+    "制表",
+    "复核",
+    "审批",
+    "人事确认"
+  ],
+  "split_enabled": true,
+  "split_mode": "exact_value",
+  "fallback_category": "99_未归属部门",
+  "split_rules": [],
+  "desensitize": {
+    "core_props_replacement": "DESENSITIZED",
+    "header_risk_keywords": [
+      "姓名",
+      "身份证",
+      "银行卡",
+      "开户行",
+      "手机号",
+      "紧急联系人",
+      "家庭住址",
+      "制表"
+    ],
+    "mask_mobile_cn": true,
+    "mask_email": true,
+    "mask_id_card_cn": true,
+    "mask_tax_id_cn": true,
+    "mask_bank_account": true
+  }
+}

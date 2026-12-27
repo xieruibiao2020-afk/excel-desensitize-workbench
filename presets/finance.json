@@ -1,0 +1,101 @@
+{
+  "preset_name": "财务部 · 对账/开票/回款/成本与预算底表双向脱敏清洗",
+  "header_detect": {
+    "max_scan_rows": 20,
+    "seq_keywords": [
+      "序号",
+      "单号",
+      "凭证号",
+      "发票号",
+      "编号",
+      "日期",
+      "科目"
+    ],
+    "split_col_keywords": [
+      "核算主体",
+      "部门",
+      "公司主体",
+      "费用类别",
+      "成本中心"
+    ],
+    "sub_header_keywords": [
+      "借方",
+      "贷方",
+      "期初",
+      "期末",
+      "金额",
+      "含税",
+      "不含税",
+      "税额"
+    ]
+  },
+  "dirty_col_rules": {
+    "stop_before_regex": "^(临时草稿|核对草稿|内部批注\\d*|辅助核对\\d*)",
+    "end_after_keywords": [
+      "备注",
+      "说明",
+      "摘要",
+      "核对备注"
+    ],
+    "manual_max_col": null
+  },
+  "footer_keywords": [
+    "合计",
+    "总计",
+    "小计",
+    "总数",
+    "制单",
+    "复核",
+    "财务审核",
+    "审批"
+  ],
+  "split_enabled": false,
+  "split_mode": "exact_value",
+  "fallback_category": "99_未分类",
+  "split_rules": [],
+  "desensitize": {
+    "core_props_replacement": "DESENSITIZED",
+    "header_risk_keywords": [
+      "客户",
+      "供应商",
+      "收款方",
+      "付款方",
+      "购方",
+      "销方",
+      "开户行",
+      "银行账号",
+      "税号",
+      "纳税人识别号",
+      "制表",
+      "联系人"
+    ],
+    "mask_mobile_cn": true,
+    "mask_email": true,
+    "mask_id_card_cn": true,
+    "mask_tax_id_cn": true,
+    "mask_bank_account": true,
+    "mask_invoice_20": true,
+    "reversible_tokens": true,
+    "auto_register_new_entities": true,
+    "entity_col_keywords": [
+      "购买方名称",
+      "购买方",
+      "购方名称",
+      "客户名称",
+      "客户",
+      "销方名称",
+      "销售方名称",
+      "收款方",
+      "付款方",
+      "对方户名",
+      "对方名称",
+      "单位名称"
+    ],
+    "mask_remark_columns": true,
+    "remark_col_keywords": [
+      "备注",
+      "附注",
+      "摘要"
+    ]
+  }
+}

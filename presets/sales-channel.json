@@ -1,0 +1,72 @@
+{
+  "preset_name": "销售与渠道部 · 订单/线索/门店台账脱敏拆表",
+  "header_detect": {
+    "max_scan_rows": 20,
+    "seq_keywords": [
+      "序号",
+      "单号",
+      "订单号",
+      "线索编号",
+      "编号",
+      "日期"
+    ],
+    "split_col_keywords": [
+      "大区",
+      "区域",
+      "省份",
+      "渠道",
+      "招商经理",
+      "业务员",
+      "门店类型"
+    ],
+    "sub_header_keywords": [
+      "数量",
+      "金额",
+      "单价",
+      "回款",
+      "线索数"
+    ]
+  },
+  "dirty_col_rules": {
+    "stop_before_regex": "^(临时草稿|跟进草稿|内部备注\\d*)",
+    "end_after_keywords": [
+      "备注",
+      "跟进说明",
+      "说明"
+    ],
+    "manual_max_col": null
+  },
+  "footer_keywords": [
+    "合计",
+    "总计",
+    "小计",
+    "总数",
+    "汇总",
+    "制表",
+    "审核"
+  ],
+  "split_enabled": true,
+  "split_mode": "exact_value",
+  "fallback_category": "99_未分配区域",
+  "split_rules": [],
+  "desensitize": {
+    "core_props_replacement": "DESENSITIZED",
+    "header_risk_keywords": [
+      "经销商",
+      "客户",
+      "门店",
+      "收货人",
+      "联系人",
+      "手机号",
+      "电话",
+      "微信号",
+      "地址",
+      "制表"
+    ],
+    "mask_mobile_cn": true,
+    "mask_email": true,
+    "mask_id_card_cn": true,
+    "mask_tax_id_cn": true,
+    "mask_bank_account": true
+  }
+}
