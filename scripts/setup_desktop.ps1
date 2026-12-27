@@ -22,6 +22,16 @@ if ((Test-Path $tpl) -and (-not (Test-Path $mapFile))) {
 
 $shell = New-Object -ComObject WScript.Shell
 
+$scWorkbenchDesk = $shell.CreateShortcut((Join-Path $desktop '【推荐】本地表格脱敏与还原工作台.lnk'))
+$scWorkbenchDesk.TargetPath = Join-Path $toolDir '【推荐】双击启动本地脱敏工作台.bat'
+$scWorkbenchDesk.WorkingDirectory = $toolDir
+$scWorkbenchDesk.Save()
+
+$scWorkbenchStation = $shell.CreateShortcut((Join-Path $station '0_【推荐】双击启动本地脱敏工作台.lnk'))
+$scWorkbenchStation.TargetPath = Join-Path $toolDir '【推荐】双击启动本地脱敏工作台.bat'
+$scWorkbenchStation.WorkingDirectory = $toolDir
+$scWorkbenchStation.Save()
+
 $scDesk = $shell.CreateShortcut((Join-Path $desktop '【财务脱敏】拖入或双击一键脱敏.lnk'))
 $scDesk.TargetPath = Join-Path $toolDir '【方式1】双击或拖入表格一键脱敏.bat'
 $scDesk.WorkingDirectory = $toolDir
@@ -43,7 +53,8 @@ $scMap.WorkingDirectory = $toolDir
 $scMap.Save()
 
 Write-Host "========================================================"
-Write-Host "初始化完成！已在桌面创建双向中转站："
-Write-Host "1. 桌面快捷方式：【财务脱敏】拖入或双击一键脱敏"
-Write-Host "2. 桌面文件夹：财务脱敏中转站（1-3 去程脱敏 / 4-6 回程还原）"
+Write-Host "初始化完成！已在桌面创建本地工作台快捷方式与双向中转站："
+Write-Host "1. 桌面快捷方式（推荐）：【推荐】本地表格脱敏与还原工作台"
+Write-Host "2. 桌面快捷方式：【财务脱敏】拖入或双击一键脱敏"
+Write-Host "3. 桌面文件夹：财务脱敏中转站（含工作台入口 + 1-3 去程脱敏 / 4-6 回程还原）"
 Write-Host "========================================================"

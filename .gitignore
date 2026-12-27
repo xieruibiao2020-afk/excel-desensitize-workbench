@@ -12,3 +12,5 @@ __pycache__/
 ~$*
 *_已脱敏处理/
 *_已还原成品/
+_workbench_outputs/
+_workbench_backups/
