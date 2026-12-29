@@ -38,6 +38,8 @@
 
 前往 **[Releases 页面](../../releases/latest)**（或直接点击下表文件名一键下载），解压到桌面或任意本地文件夹即可使用：
 
+> **中国大陆免翻墙高速下载入口（飞书公开页，免登录满速直下）**：**[点击打开国内高速下载页（Win / Mac 免装包）](https://acnfktflmmkf.feishu.cn/docx/Bjk9d4KVroyc1ExGYxCc1FeHnZc)**
+
 | 你的电脑系统 | 点击直接下载免装包 | 说明 |
 |---|---|---|
 | **Windows 电脑（所有 Win10 / Win11）** | **[`Excel-Desensitize-Windows.zip`](../../releases/latest/download/Excel-Desensitize-Windows.zip)**（约 11 MB） | 内嵌 **Python 官方数字签名**便携引擎，**免装软件、免管理员权限、不报毒**；解压双击 `【推荐】双击启动本地脱敏工作台.bat` 即开 |
