@@ -1497,7 +1497,7 @@ def create_server(port: int = DEFAULT_PORT, base_dir: Optional[Path] = None) -> 
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="纯本地表格双向脱敏与还原工作台服务 v3.0（仅绑定 127.0.0.1）")
+    parser = argparse.ArgumentParser(description=f"纯本地表格双向脱敏与还原工作台服务 v{APP_VERSION}（仅绑定 127.0.0.1）")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"首选端口（默认 {DEFAULT_PORT}，占用时自动顺延）")
     parser.add_argument("--base-dir", default=str(BASE_DIR), help="工作台数据与密码本根目录（默认工具包目录）")
     parser.add_argument("--no-browser", action="store_true", help="启动服务但不自动打开浏览器")
