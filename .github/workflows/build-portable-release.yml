@@ -184,10 +184,12 @@ jobs:
         shell: bash
         run: |
           TAG="${{ github.ref_name }}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/*.zip release-assets/SHA256SUMS.txt --clobber
+          REPO="${{ github.repository }}"
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/*.zip release-assets/SHA256SUMS.txt --repo "$REPO" --clobber
           else
             gh release create "$TAG" release-assets/*.zip release-assets/SHA256SUMS.txt \
+              --repo "$REPO" \
               --title "$TAG 跨平台免装便携版 + PyInstaller 企业分发包" \
               --generate-notes
           fi
