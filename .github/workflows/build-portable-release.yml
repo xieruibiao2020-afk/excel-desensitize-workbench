@@ -18,6 +18,9 @@ jobs:
   build-and-test-windows:
     name: Windows Portable + PyInstaller Verification
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: 'utf-8'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -111,7 +114,7 @@ jobs:
 
   build-and-test-macos:
     name: macOS Portable (arm64 + x64) Verification
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

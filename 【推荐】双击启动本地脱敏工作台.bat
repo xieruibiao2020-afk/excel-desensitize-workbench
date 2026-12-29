@@ -1,6 +1,7 @@
 @echo off
 chcp 65001 >nul
 setlocal
+set "PYTHONUTF8=1"
 set "TOOL_DIR=%~dp0"
 set "TARGET=%TOOL_DIR%scripts\workbench_server.py"
 set "PY_CMD="

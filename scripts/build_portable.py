@@ -32,6 +32,13 @@ import zipfile
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_VERSION = "3.1"
 

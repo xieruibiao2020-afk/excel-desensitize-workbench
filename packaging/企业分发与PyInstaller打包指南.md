@@ -66,7 +66,7 @@ pyinstaller --clean --noconfirm packaging/pyinstaller_workbench.spec
 ## 四、GitHub Actions 云端真机自动发版
 
 仓库已内置 `.github/workflows/build-portable-release.yml`：
-- 推送 `v*` 标签或手动在 Actions 页面点击 **Run workflow** 时，自动在云端 **`windows-latest`** 与 **`macos-14`** 真机上完成：
+- 推送 `v*` 标签或手动在 Actions 页面点击 **Run workflow** 时，自动在云端 **`windows-latest`** 与 **`macos-latest`** 真机上完成：
   1. 构建对应平台的官方便携包（校验官方 SHA-256）；
   2. 解压便携包并**强制使用包内自带的便携 Python**（`runtime\python-win\python.exe` / `runtime/python-mac/bin/python3`）全量跑通 `tests/test_workbench_e2e.py`；
   3. 在 `windows-latest` 同步验证 PyInstaller `--onedir` 可正常打包并响应 `/api/health`；
