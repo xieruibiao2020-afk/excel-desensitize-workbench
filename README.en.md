@@ -73,6 +73,16 @@ python3 -B -m unittest discover -s tests -v
 
 ---
 
+## Buy Me a Coffee (Optional Tip)
+
+This project is permanently free and open-source under the **MIT License**. If it saves your team hours of manual spreadsheet anonymization and reconciliation, feel free to scan via WeChat Pay (`¥ 5.2` / `¥ 52` / `¥ 520`):
+
+<p align="center">
+  <img src="docs/sponsor-card.png" alt="WeChat Pay Appreciation QR (5.2 / 52 / 520 RMB)" width="720" />
+</p>
+
+---
+
 ## License
 
 Released under the **[MIT License](LICENSE)**.

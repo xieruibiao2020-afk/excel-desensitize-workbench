@@ -104,6 +104,16 @@ python3 scripts/build_portable.py --target release --out-dir dist
 
 ---
 
+## 赞赏支持（请作者喝杯咖啡）
+
+本项目采用 **MIT 协议永久免费开源**，个人与企业均可零成本自由使用。如果它帮你们团队省下了手工脱敏、核对与还原表格的时间，欢迎微信扫码自愿赞赏支持持续维护（`¥ 5.2` / `¥ 52` / `¥ 520` 随心）：
+
+<p align="center">
+  <img src="docs/sponsor-card.png" alt="微信扫码赞赏支持（¥ 5.2 / ¥ 52 / ¥ 520）" width="720" />
+</p>
+
+---
+
 ## 开源协议（License）
 
 本项目采用 **[MIT License](LICENSE)** 开源协议，允许个人与企业在保留版权声明的前提下自由使用、修改和内部分发。
