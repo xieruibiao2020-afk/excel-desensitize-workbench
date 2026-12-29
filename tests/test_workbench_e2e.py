@@ -456,6 +456,408 @@ class WorkbenchE2ETest(unittest.TestCase):
         st_rest = list((station / "5_还原后的真实成品").glob("*.xlsx"))
         self.assertEqual(len(st_rest), 1)
 
+    def test_05_amount_scaling_zero_drift_and_ratio_protection(self) -> None:
+        scaled_src = self.tmp_dir / "合成毛利分析表.xlsx"
+        ct = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+            '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+            '</Types>'
+        )
+        rels = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+            '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
+            '</Relationships>'
+        )
+        wb_xml = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            '<sheets><sheet name="利润核算" sheetId="1" r:id="rId1"/></sheets></workbook>'
+        )
+        wb_rels = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+            '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+            '</Relationships>'
+        )
+        styles_xml = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            '<cellXfs count="3">'
+            '<xf numFmtId="0"/><xf numFmtId="4" applyNumberFormat="1"/><xf numFmtId="10" applyNumberFormat="1"/>'
+            '</cellXfs></styleSheet>'
+        )
+        core_xml = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+            'xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:creator>测试员</dc:creator></cp:coreProperties>'
+        )
+        sheet_xml = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+            '<row r="1">'
+            '<c r="A1" t="inlineStr"><is><t>序号</t></is></c>'
+            '<c r="B1" t="inlineStr"><is><t>客户名称</t></is></c>'
+            '<c r="C1" t="inlineStr"><is><t>统计年份</t></is></c>'
+            '<c r="D1" t="inlineStr"><is><t>单价</t></is></c>'
+            '<c r="E1" t="inlineStr"><is><t>数量</t></is></c>'
+            '<c r="F1" t="inlineStr"><is><t>含税金额</t></is></c>'
+            '<c r="G1" t="inlineStr"><is><t>业务成本</t></is></c>'
+            '<c r="H1" t="inlineStr"><is><t>毛利率</t></is></c>'
+            '</row>'
+            '<row r="2">'
+            '<c r="A2" t="inlineStr"><is><t>1</t></is></c>'
+            '<c r="B2" t="inlineStr"><is><t>零尾差测试科技有限公司</t></is></c>'
+            '<c r="C2"><v>2026</v></c>'
+            '<c r="D2" s="1"><v>2500.32</v></c>'
+            '<c r="E2"><v>4</v></c>'
+            '<c r="F2" s="1"><f>D2*E2</f><v>10001.28</v></c>'
+            '<c r="G2" s="1"><v>6000.8</v></c>'
+            '<c r="H2" s="2"><f>(F2-G2)/F2</f><v>0.3999968</v></c>'
+            '</row>'
+            '</sheetData></worksheet>'
+        )
+        with zipfile.ZipFile(scaled_src, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("[Content_Types].xml", ct)
+            zf.writestr("_rels/.rels", rels)
+            zf.writestr("xl/workbook.xml", wb_xml)
+            zf.writestr("xl/_rels/workbook.xml.rels", wb_rels)
+            zf.writestr("xl/styles.xml", styles_xml)
+            zf.writestr("docProps/core.xml", core_xml)
+            zf.writestr("xl/worksheets/sheet1.xml", sheet_xml)
+
+        ctype, body = encode_multipart(
+            {
+                "preset": "finance",
+                "reversible_tokens": "true",
+                "mask_remark_columns": "true",
+                "split_enabled": "false",
+                "auto_register_new_entities": "true",
+                "scale_amounts": "true",
+                "amount_scale_factor": "0.625",
+            },
+            [("files", scaled_src.name, scaled_src.read_bytes())],
+        )
+        st, raw, _ = self._request("POST", "/api/desensitize", body=body, headers={"Content-Type": ctype})
+        self.assertEqual(st, 200)
+        des_resp = json.loads(raw.decode("utf-8"))
+        self.assertTrue(des_resp["ok"])
+        self.assertEqual(des_resp["scale_factor"], "0.625")
+        self.assertEqual(des_resp["total_scaled_cells"], 2)  # 单价 D2 + 成本 G2（F2 为公式格不计入常量格计数）
+
+        _, des_xlsx_bytes, _ = self._request("GET", des_resp["primary_download_url"])
+        with zipfile.ZipFile(io.BytesIO(des_xlsx_bytes), "r") as zdes:
+            s_xml = zdes.read("xl/worksheets/sheet1.xml").decode("utf-8")
+            self.assertNotIn("2500.32", s_xml)
+            self.assertNotIn("10001.28", s_xml)
+            self.assertIn("<v>1562.7</v>", s_xml)    # 2500.32 * 0.625
+            self.assertIn("<v>6250.8</v>", s_xml)    # 公式缓存同步缩放
+            self.assertIn("<f>D2*E2</f>", s_xml)     # 乘积公式未被破坏
+            self.assertIn("<v>2026</v>", s_xml)      # 年份未误缩
+            self.assertIn("<v>4</v>", s_xml)         # 数量未误缩
+            self.assertIn("<v>0.3999968</v>", s_xml) # 百分比毛利率未误缩
+
+        # 检验密钥库防肩窥遮罩：默认隐藏缩放系数，reveal=1 时显示 ×0.625
+        _, v_raw_masked, _ = self._request("GET", "/api/vault?reveal=0")
+        self.assertEqual(json.loads(v_raw_masked.decode("utf-8"))["amount_scaling"]["project_factor"], "×0.***")
+        _, v_raw_rev, _ = self._request("GET", "/api/vault?reveal=1")
+        self.assertEqual(json.loads(v_raw_rev.decode("utf-8"))["amount_scaling"]["project_factor"], "×0.625")
+
+        # 回程同时还原已缩放 .xlsx + 含缩放金额与百分比的 .md 报告 + 一张未缩放过的普通表（验证未缩放表不被误除系数）
+        unscaled_xlsx = self.tmp_dir / "未缩放普通表.xlsx"
+        build_synthetic_finance_xlsx(unscaled_xlsx)
+        md_report = "分析结论：KH-001 本期营收 ¥6,250.80 元（成本 3750.5元），毛利率 40.0%，对比公元2026年目标达成良好。".encode("utf-8")
+
+        ctype_r, body_r = encode_multipart(
+            {"fuzzy_restore": "true", "restore_amounts": "true", "restore_text_amounts": "true"},
+            [
+                ("files", des_resp["primary_download_name"], des_xlsx_bytes),
+                ("files", "AI财务摘要.md", md_report),
+                ("files", unscaled_xlsx.name, unscaled_xlsx.read_bytes()),
+            ],
+        )
+        st_r, raw_r, _ = self._request("POST", "/api/restore", body=body_r, headers={"Content-Type": ctype_r})
+        self.assertEqual(st_r, 200)
+        res_resp = json.loads(raw_r.decode("utf-8"))
+        self.assertTrue(res_resp["ok"])
+        self.assertEqual(res_resp["amount_restored_cells"], 4)  # 已缩放 .xlsx 2 处 + .md 报告 2 处 + 未缩放普通表 0 处
+        self.assertEqual(res_resp["files"][0]["stats"]["amount_restored_cells"], 2)
+        self.assertEqual(res_resp["files"][1]["stats"]["amount_restored_cells"], 2)
+        self.assertEqual(res_resp["files"][2]["stats"]["amount_restored_cells"], 0)
+
+        # 1) 验证已缩放 .xlsx 0 尾差精确回到 2500.32 / 10001.28 / 6000.8
+        _, rest_xlsx_bytes, _ = self._request("GET", res_resp["files"][0]["outputs"][0]["download_url"])
+        with zipfile.ZipFile(io.BytesIO(rest_xlsx_bytes), "r") as zrest:
+            rs_xml = zrest.read("xl/worksheets/sheet1.xml").decode("utf-8")
+            self.assertIn("<v>2500.32</v>", rs_xml)
+            self.assertIn("<v>10001.28</v>", rs_xml)
+            self.assertIn("<v>6000.8</v>", rs_xml)
+            self.assertIn("零尾差测试科技有限公司", rs_xml)
+
+        # 2) 验证 .md 报告仅货币金额还原，40.0% 与 公元2026年 纹丝不动
+        _, rest_md_bytes, _ = self._request("GET", res_resp["files"][1]["outputs"][0]["download_url"])
+        rest_md_txt = rest_md_bytes.decode("utf-8")
+        self.assertIn("零尾差测试科技有限公司", rest_md_txt)
+        self.assertIn("¥10,001.28 元", rest_md_txt)
+        self.assertIn("6000.8元", rest_md_txt)
+        self.assertIn("毛利率 40.0%", rest_md_txt)
+        self.assertIn("公元2026年", rest_md_txt)
+
+        # 3) 验证未缩放的普通表金额 1000 / 2500 保持原样，未被误除以 0.625
+        _, rest_unscaled_bytes, _ = self._request("GET", res_resp["files"][2]["outputs"][0]["download_url"])
+        with zipfile.ZipFile(io.BytesIO(rest_unscaled_bytes), "r") as zun:
+            un_xml = zun.read("xl/worksheets/sheet1.xml").decode("utf-8")
+            self.assertIn("<v>1000</v>", un_xml)
+            self.assertIn("<v>2500</v>", un_xml)
+
+    def test_06_fuzzy_token_restore_and_ambiguity_guard(self) -> None:
+        # 写入无歧义标准代号 + 故意构造一组前导零歧义代号 JXS-01 vs JXS-001
+        for sheet_idx, src, code in [
+            (1, "容错甲科技有限公司", "KH-001"),
+            (2, "容错乙精密五金厂", "GYS-002"),
+            (1, "华南测试门店A", "JXS-01"),
+            (1, "华北测试门店B", "JXS-001"),
+        ]:
+            st, _, _ = self._request(
+                "POST",
+                "/api/mappings",
+                body=json.dumps({"sheet_index": sheet_idx, "source": src, "code": code}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            self.assertEqual(st, 200)
+
+        # 写入一条备注可逆密钥 BZ-0001
+        (self.kit_dir / "本地还原密钥库_绝不上传.json").write_text(
+            json.dumps({"version": 2, "counters": {"BZ": 1}, "token_to_val": {"BZ-0001": "加急合成测试备注"}}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
+        ai_md = (
+            "1. 漏横杠：KH001；2. 小写下划线：kh_001；3. 无歧义去零：KH-1；"
+            "4. 加粗带空格：**GYS 002**；5. 全角备注：【备注：BZ0001】；"
+            "6. 前导零多候选冲突：JXS-1。"
+        ).encode("utf-8")
+        ctype, body = encode_multipart({"fuzzy_restore": "true"}, [("files", "AI变形测试.md", ai_md)])
+        st_r, raw_r, _ = self._request("POST", "/api/restore", body=body, headers={"Content-Type": ctype})
+        self.assertEqual(st_r, 200)
+        resp = json.loads(raw_r.decode("utf-8"))
+        self.assertTrue(resp["ok"])
+        self.assertEqual(resp["fuzzy_restored"], 5)
+        self.assertTrue(any(r["token"] == "JXS-1" for r in resp["residual_suspects"]))
+
+        _, out_bytes, _ = self._request("GET", resp["primary_download_url"])
+        out_txt = out_bytes.decode("utf-8")
+        self.assertEqual(out_txt.count("容错甲科技有限公司"), 3)
+        self.assertIn("**容错乙精密五金厂**", out_txt)
+        self.assertIn("加急合成测试备注", out_txt)
+        self.assertIn("JXS-1", out_txt)  # 歧义项拒绝盲猜
+
+    def test_07_ooxml_five_blindspots_roundtrip(self) -> None:
+        blind_xlsx = self.tmp_dir / "五大死角合成测试表.xlsx"
+        url_encoded_org = urllib.parse.quote("星海合成集团", safe="")
+        ct = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>'
+            '<Override PartName="/xl/tables/table1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>'
+            '</Types>'
+        )
+        rels = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+            '</Relationships>'
+        )
+        wb_xml = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            '<sheets>'
+            '<sheet name="星海合成集团有限公司台账" sheetId="1" r:id="rId1"/>'
+            '<sheet name="跨表汇总" sheetId="2" r:id="rId2"/>'
+            '</sheets>'
+            '<definedNames><definedName name="Print_Area">\'星海合成集团有限公司台账\'!$A$1:$C$3</definedName></definedNames>'
+            '</workbook>'
+        )
+        wb_rels = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+            '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
+            '</Relationships>'
+        )
+        sheet1_xml = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            '<sheetData>'
+            '<row r="1">'
+            '<c r="A1" t="inlineStr"><is><t>序号</t></is></c>'
+            '<c r="B1" t="inlineStr"><is><t>客户名称</t></is></c>'
+            '<c r="C1" t="inlineStr"><is><t>联系电话</t></is></c>'
+            '</row>'
+            '<row r="2">'
+            '<c r="A2" t="inlineStr"><is><t>1</t></is></c>'
+            '<c r="B2" t="inlineStr"><is><t>星海合成集团有限公司</t></is></c>'
+            '<c r="C2"><v>13800138000.0</v></c>'
+            '</row>'
+            '<row r="3">'
+            '<c r="A3" t="inlineStr"><is><t>2</t></is></c>'
+            '<c r="B3" t="inlineStr"><is><t>星海合成集团有限公司</t></is></c>'
+            '<c r="C3"><v>1.3900139E+10</v></c>'
+            '</row>'
+            '</sheetData>'
+            '<hyperlinks>'
+            '<hyperlink ref="B2" r:id="rId1" tooltip="联系星海合成集团有限公司" display="vip@xinghai-demo.example"/>'
+            '<hyperlink ref="B3" r:id="rId2" tooltip="门户链接"/>'
+            '</hyperlinks>'
+            '<headerFooter><oddHeader>&amp;C星海合成集团有限公司机密报表</oddHeader></headerFooter>'
+            '<drawing r:id="rId3"/>'
+            '<tableParts count="1"><tablePart r:id="rId4"/></tableParts>'
+            '</worksheet>'
+        )
+        sheet1_rels = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="mailto:vip@xinghai-demo.example" TargetMode="External"/>'
+            f'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://erp.example.com/org/{url_encoded_org}有限公司" TargetMode="External"/>'
+            '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>'
+            '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/>'
+            '</Relationships>'
+        )
+        sheet2_xml = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            '<sheetData><row r="1"><c r="A1"><f>\'星海合成集团有限公司台账\'!B2</f></c></row></sheetData>'
+            '</worksheet>'
+        )
+        drawing1_xml = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
+            'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+            '<xdr:oneCellAnchor>'
+            '<xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'
+            '<xdr:ext cx="1000000" cy="500000"/>'
+            '<xdr:sp><xdr:txBody><a:bodyPr/><a:p>'
+            '<a:r><a:t>星海合成</a:t></a:r><a:r><a:t>集团有限公司批注框</a:t></a:r>'
+            '</a:p></xdr:txBody></xdr:sp><xdr:clientData/>'
+            '</xdr:oneCellAnchor></xdr:wsDr>'
+        )
+        table1_xml = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="星海合成集团有限公司表" displayName="星海合成集团有限公司表" ref="A1:C3">'
+            '<tableColumns count="3">'
+            '<tableColumn id="1" name="序号"/>'
+            '<tableColumn id="2" name="星海合成集团有限公司专属列"/>'
+            '<tableColumn id="3" name="联系电话"/>'
+            '</tableColumns></table>'
+        )
+        with zipfile.ZipFile(blind_xlsx, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("[Content_Types].xml", ct)
+            zf.writestr("_rels/.rels", rels)
+            zf.writestr("xl/workbook.xml", wb_xml)
+            zf.writestr("xl/_rels/workbook.xml.rels", wb_rels)
+            zf.writestr("xl/worksheets/sheet1.xml", sheet1_xml)
+            zf.writestr("xl/worksheets/_rels/sheet1.xml.rels", sheet1_rels)
+            zf.writestr("xl/worksheets/sheet2.xml", sheet2_xml)
+            zf.writestr("xl/drawings/drawing1.xml", drawing1_xml)
+            zf.writestr("xl/tables/table1.xml", table1_xml)
+
+        ctype, body = encode_multipart(
+            {"preset": "finance", "reversible_tokens": "true", "auto_register_new_entities": "true"},
+            [("files", blind_xlsx.name, blind_xlsx.read_bytes())],
+        )
+        st, raw, _ = self._request("POST", "/api/desensitize", body=body, headers={"Content-Type": ctype})
+        self.assertEqual(st, 200)
+        des_resp = json.loads(raw.decode("utf-8"))
+        self.assertTrue(des_resp["ok"])
+        self.assertGreaterEqual(des_resp["total_deep_cleaned"], 5)
+
+        _, des_bytes, _ = self._request("GET", des_resp["primary_download_url"])
+        forbidden_tokens = [
+            "星海合成集团",
+            url_encoded_org,
+            "vip@xinghai-demo.example",
+            "13800138000",
+            "13900139000",
+            "1.3900139E+10",
+            ".0</t>",  # 绝不允许 TEL-0001.0 脏尾巴
+        ]
+        with zipfile.ZipFile(io.BytesIO(des_bytes), "r") as zdes:
+            for member in zdes.namelist():
+                content_txt = zdes.read(member).decode("utf-8", errors="ignore")
+                for bad in forbidden_tokens:
+                    self.assertNotIn(bad, content_txt, f"深层死角泄密残留：{member} 仍包含 {bad}")
+
+        # 回程还原并逐项核对 5 大节点 100% 恢复
+        ctype_r, body_r = encode_multipart({}, [("files", des_resp["primary_download_name"], des_bytes)])
+        st_r, raw_r, _ = self._request("POST", "/api/restore", body=body_r, headers={"Content-Type": ctype_r})
+        self.assertEqual(st_r, 200)
+        res_resp = json.loads(raw_r.decode("utf-8"))
+        self.assertTrue(res_resp["ok"])
+        self.assertEqual(res_resp["sheets_renamed"], 1)
+        self.assertGreaterEqual(res_resp["deep_restored"], 4)
+
+        _, rest_bytes, _ = self._request("GET", res_resp["primary_download_url"])
+        with zipfile.ZipFile(io.BytesIO(rest_bytes), "r") as zrest:
+            self.assertIn('name="星海合成集团有限公司台账"', zrest.read("xl/workbook.xml").decode("utf-8"))
+            self.assertIn("'星海合成集团有限公司台账'!B2", zrest.read("xl/worksheets/sheet2.xml").decode("utf-8"))
+            self.assertIn("星海合成集团有限公司批注框", zrest.read("xl/drawings/drawing1.xml").decode("utf-8"))
+            rels_txt = zrest.read("xl/worksheets/_rels/sheet1.xml.rels").decode("utf-8")
+            self.assertIn("mailto:vip@xinghai-demo.example", rels_txt)
+            self.assertIn(url_encoded_org, rels_txt)
+            self.assertIn("星海合成集团有限公司专属列", zrest.read("xl/tables/table1.xml").decode("utf-8"))
+            sh1_txt = zrest.read("xl/worksheets/sheet1.xml").decode("utf-8")
+            self.assertIn("星海合成集团有限公司机密报表", sh1_txt)
+            self.assertIn("13800138000", sh1_txt)
+            self.assertIn("13900139000", sh1_txt)
+
+    def test_08_zero_config_out_of_box_and_sandbox_demo_api(self) -> None:
+        # 1) 验证 10 秒沙箱演示接口不污染正式密码本
+        st_d, raw_d, _ = self._request(
+            "POST",
+            "/api/demo-trial",
+            body=json.dumps({"action": "desensitize"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(st_d, 200)
+        demo_des = json.loads(raw_d.decode("utf-8"))
+        self.assertTrue(demo_des["ok"])
+        self.assertTrue(demo_des["sandbox"])
+        self.assertEqual(demo_des["scale_factor"], "0.625")
+
+        # 此时正式密码本依然为空（0 条映射、未生成正式密钥库）
+        _, st_raw, _ = self._request("GET", "/api/status")
+        status_data = json.loads(st_raw.decode("utf-8"))
+        self.assertEqual(status_data["mapping"]["count"], 0)
+        self.assertFalse(status_data["vault"]["exists"])
+
+        # 沙箱一键还原闭环
+        st_dr, raw_dr, _ = self._request(
+            "POST",
+            "/api/demo-trial",
+            body=json.dumps({"action": "restore", "source_job_id": demo_des["job_id"]}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(st_dr, 200)
+        demo_res = json.loads(raw_dr.decode("utf-8"))
+        self.assertTrue(demo_res["ok"])
+        self.assertGreater(demo_res["amount_restored_cells"], 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

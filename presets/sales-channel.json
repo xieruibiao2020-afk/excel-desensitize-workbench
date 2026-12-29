@@ -67,6 +67,12 @@
     "mask_email": true,
     "mask_id_card_cn": true,
     "mask_tax_id_cn": true,
-    "mask_bank_account": true
+    "mask_bank_account": true,
+    "mask_invoice_20": true,
+    "reversible_tokens": true,
+    "auto_register_new_entities": true,
+    "mask_remark_columns": true,
+    "scale_amounts": false,
+    "amount_scale_factor": null
   }
 }

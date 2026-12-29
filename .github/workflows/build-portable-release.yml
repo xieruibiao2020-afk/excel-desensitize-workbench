@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. 3.1)'
+        description: 'Release version (e.g. 3.2)'
         required: false
-        default: '3.1'
+        default: '3.2'
 
 permissions:
   contents: write
@@ -34,7 +34,7 @@ jobs:
           } elseif ("${{ inputs.version }}" -ne "") {
             $v = "${{ inputs.version }}"
           } else {
-            $v = "3.1"
+            $v = "3.2"
           }
           echo "version=$v" >> $env:GITHUB_OUTPUT
 
@@ -129,7 +129,7 @@ jobs:
           elif [[ -n "${{ inputs.version }}" ]]; then
             V="${{ inputs.version }}"
           else
-            V="3.1"
+            V="3.2"
           fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
 
@@ -146,6 +146,7 @@ jobs:
           DEST="$RUNNER_TEMP/mac_portable_verify"
           rm -rf "$DEST"
           unzip -q "dist/excel-desensitize-workbench-v${VER}-mac-arm64-portable.zip" -d "$DEST"
+          test -x "$DEST/【Mac双击启动】本地脱敏工作台.command"
           test -x "$DEST/mac/启动本地脱敏工作台.command"
           test -x "$DEST/runtime/python-mac/bin/python3"
           cd "$DEST"

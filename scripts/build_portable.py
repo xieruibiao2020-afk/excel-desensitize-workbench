@@ -40,7 +40,7 @@ for _stream in (sys.stdout, sys.stderr):
             pass
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_VERSION = "3.1"
+DEFAULT_VERSION = "3.2"
 
 # 固定版本与官方 SHA-256 校验和，防止供应链篡改
 RUNTIMES: Dict[str, Dict[str, str]] = {
@@ -98,7 +98,7 @@ def download_verified(url: str, dst: Path, expected_sha256: str) -> Path:
 
     print(f"[正在下载] {url}")
     tmp = dst.with_suffix(dst.suffix + ".part")
-    req = urllib.request.Request(url, headers={"User-Agent": "excel-desensitize-workbench-builder/3.1"})
+    req = urllib.request.Request(url, headers={"User-Agent": "excel-desensitize-workbench-builder/3.2"})
     with urllib.request.urlopen(req, timeout=180) as resp, tmp.open("wb") as out:
         shutil.copyfileobj(resp, out, length=1024 * 256)
     actual = sha256_file(tmp)

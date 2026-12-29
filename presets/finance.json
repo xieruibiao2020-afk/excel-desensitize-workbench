@@ -96,6 +96,8 @@
       "备注",
       "附注",
       "摘要"
-    ]
+    ],
+    "scale_amounts": false,
+    "amount_scale_factor": null
   }
 }

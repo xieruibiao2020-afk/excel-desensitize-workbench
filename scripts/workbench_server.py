@@ -58,7 +58,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 import excel_desensitize as engine  # noqa: E402
 
 APP_ID = "excel-desensitize-workbench"
-APP_VERSION = "3.1"
+APP_VERSION = "3.2"
 BIND_HOST = "127.0.0.1"
 DEFAULT_PORT = 18920
 MAX_PORT_SCAN = 80
@@ -232,6 +232,112 @@ def mask_vault_value(prefix: str, orig: str) -> str:
 # 报告结构化解析（与 excel_desensitize.py 输出严格对齐）
 # ---------------------------------------------------------------------------
 
+def build_synthetic_demo_xlsx() -> bytes:
+    """在内存中构建一份 100% 合成假数据的财务营收毛利演示表（含乘积/汇总公式、百分比格式 %、发票号、手机号与备注），
+    供新用户下载到本地后一键零污染体验「去程脱敏 + 金额缩放 → 回程 0 尾差还原」全闭环。
+    """
+    buf = io.BytesIO()
+    content_types = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+        '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+        '</Types>'
+    )
+    root_rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
+        '</Relationships>'
+    )
+    wb_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<sheets><sheet name="演示星辰科技有限公司台账" sheetId="1" r:id="rId1"/></sheets>'
+        '</workbook>'
+    )
+    wb_rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+        '</Relationships>'
+    )
+    # xf 0: General, xf 1: 0.00 (currency), xf 2: 0.00% (numFmtId=10)
+    styles_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>'
+        '<fills count="1"><fill><patternFill patternType="none"/></fill></fills>'
+        '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+        '<cellXfs count="3">'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+        '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+        '<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+        '</cellXfs>'
+        '</styleSheet>'
+    )
+    core_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+        'xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        '<dc:creator>王小明</dc:creator><cp:lastModifiedBy>王小明</cp:lastModifiedBy>'
+        '</cp:coreProperties>'
+    )
+
+    def _istr(ref: str, val: str) -> str:
+        esc = val.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        return f'<c r="{ref}" t="inlineStr"><is><t>{esc}</t></is></c>'
+
+    headers = ["序号", "客户名称", "联系人手机", "数电发票号", "单价", "数量", "含税金额", "业务成本", "毛利率", "备注"]
+    h_cells = "".join(_istr(f"{engine.idx_to_col(i)}1", h) for i, h in enumerate(headers, 1))
+    r2 = (
+        f'<row r="2">{_istr("A2", "1")}{_istr("B2", "演示星辰科技有限公司")}'
+        f'<c r="C2"><v>13800138000.0</v></c>{_istr("D2", "24442000000123456789")}'
+        f'<c r="E2" s="1"><v>2500</v></c><c r="F2"><v>4</v></c>'
+        f'<c r="G2" s="1"><f>E2*F2</f><v>10000</v></c><c r="H2" s="1"><v>6000</v></c>'
+        f'<c r="I2" s="2"><f>(G2-H2)/G2</f><v>0.4</v></c>'
+        f'{_istr("J2", "演示星辰科技有限公司首期结算，联系人王小明")}</row>'
+    )
+    r3 = (
+        f'<row r="3">{_istr("A3", "2")}{_istr("B3", "演示宏达供应链有限公司")}'
+        f'<c r="C3"><v>13900139000</v></c>{_istr("D3", "24442000000987654321")}'
+        f'<c r="E3" s="1"><v>1600</v></c><c r="F3"><v>5</v></c>'
+        f'<c r="G3" s="1"><f>E3*F3</f><v>8000</v></c><c r="H3" s="1"><v>5200</v></c>'
+        f'<c r="I3" s="2"><f>(G3-H3)/G3</f><v>0.35</v></c>'
+        f'{_istr("J3", "演示宏达供应链有限公司季度对账单")}</row>'
+    )
+    r4 = (
+        f'<row r="4">{_istr("A4", "合计")}{_istr("B4", "")}{_istr("C4", "")}{_istr("D4", "")}'
+        f'{_istr("E4", "")}<c r="F4"><f>SUM(F2:F3)</f><v>9</v></c>'
+        f'<c r="G4" s="1"><f>SUM(G2:G3)</f><v>18000</v></c>'
+        f'<c r="H4" s="1"><f>SUM(H2:H3)</f><v>11200</v></c>'
+        f'<c r="I4" s="2"><f>(G4-H4)/G4</f><v>0.3777777778</v></c>{_istr("J4", "")}</row>'
+    )
+    sheet_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        f'<dimension ref="A1:J4"/><sheetData><row r="1">{h_cells}</row>{r2}{r3}{r4}</sheetData>'
+        '</worksheet>'
+    )
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("[Content_Types].xml", content_types)
+        zf.writestr("_rels/.rels", root_rels)
+        zf.writestr("xl/workbook.xml", wb_xml)
+        zf.writestr("xl/_rels/workbook.xml.rels", wb_rels)
+        zf.writestr("xl/styles.xml", styles_xml)
+        zf.writestr("docProps/core.xml", core_xml)
+        zf.writestr("xl/worksheets/sheet1.xml", sheet_xml)
+    return buf.getvalue()
+
+
 def parse_desensitize_report(report_text: str) -> Dict[str, Any]:
     replacements = 0
     replacement_items: List[Dict[str, Any]] = []
@@ -241,6 +347,10 @@ def parse_desensitize_report(report_text: str) -> Dict[str, Any]:
     cell_images = 0
     image_ok = True
     kept_rows = 0
+    scale_enabled = False
+    scale_factor: Optional[str] = None
+    scaled_cells = 0
+    deep_cleaned = 0
     risk_warnings: List[str] = []
     in_risk_section = False
 
@@ -252,6 +362,14 @@ def parse_desensitize_report(report_text: str) -> Dict[str, Any]:
         m_auto = re.search(r"顺延编号\s+(\d+)\s*条", line)
         if m_auto:
             auto_new = int(m_auto.group(1))
+        m_scale = re.search(r"\[可逆金额缩放\].*?系数\s*×([0-9.]+).*?共缩放\s*(\d+)\s*处", line)
+        if m_scale:
+            scale_enabled = True
+            scale_factor = m_scale.group(1)
+            scaled_cells = int(m_scale.group(2))
+        m_deep = re.search(r"\[深层死角清理\]\s*共处理\s*(\d+)\s*处", line)
+        if m_deep:
+            deep_cleaned = int(m_deep.group(1))
         m_rep = re.match(r"^-\s*已替换：(.+?)（共\s*(\d+)\s*处）$", line)
         if m_rep:
             cnt = int(m_rep.group(2))
@@ -291,6 +409,10 @@ def parse_desensitize_report(report_text: str) -> Dict[str, Any]:
         "cell_images": cell_images,
         "image_ok": image_ok,
         "image_status": image_status,
+        "scale_enabled": scale_enabled,
+        "scale_factor": scale_factor,
+        "scaled_cells": scaled_cells,
+        "deep_cleaned": deep_cleaned,
         "risk_warnings": risk_warnings,
     }
 
@@ -298,12 +420,18 @@ def parse_desensitize_report(report_text: str) -> Dict[str, Any]:
 def parse_restore_report(report_text: str) -> Dict[str, Any]:
     total_restored = 0
     unique_codes = 0
+    exact_restored = 0
+    fuzzy_restored = 0
     formula_synced = 0
     sheets_renamed = 0
+    deep_restored = 0
+    amount_restored_cells = 0
+    amount_scale_factor: Optional[str] = None
     alias_notes: List[str] = []
     residual_suspects: List[Dict[str, Any]] = []
     legacy_mask_notes: List[str] = []
     restore_items: List[Dict[str, Any]] = []
+    fuzzy_items: List[Dict[str, Any]] = []
 
     section = ""
     for raw_line in report_text.splitlines():
@@ -313,8 +441,14 @@ def parse_restore_report(report_text: str) -> Dict[str, Any]:
         if line.startswith("【一、"):
             section = "summary"
             continue
+        if line.startswith("【二.5、") or line.startswith("【AI 改写代号容错还原明细】"):
+            section = "fuzzy"
+            continue
         if line.startswith("【二、"):
             section = "details"
+            continue
+        if line.startswith("【文本货币金额还原示例】"):
+            section = "amount_samples"
             continue
         if line.startswith("【三、"):
             section = "aliases"
@@ -323,10 +457,15 @@ def parse_restore_report(report_text: str) -> Dict[str, Any]:
             section = "residual"
             continue
 
-        m_tot = re.search(r"共还原替换：(\d+)\s*处（涉及\s*(\d+)\s*个不同代号）", line)
+        m_tot = re.search(
+            r"共还原替换：(\d+)\s*处（涉及\s*(\d+)\s*个不同代号(?:；其中精确匹配\s*(\d+)\s*处，AI\s*变形容错还原\s*(\d+)\s*处)?）",
+            line,
+        )
         if m_tot:
             total_restored = int(m_tot.group(1))
             unique_codes = int(m_tot.group(2))
+            exact_restored = int(m_tot.group(3)) if m_tot.group(3) is not None else total_restored
+            fuzzy_restored = int(m_tot.group(4)) if m_tot.group(4) is not None else 0
             continue
         m_f = re.search(r"公式内字符串同步还原：(\d+)\s*处", line)
         if m_f:
@@ -336,6 +475,15 @@ def parse_restore_report(report_text: str) -> Dict[str, Any]:
         if m_sh:
             sheets_renamed = int(m_sh.group(1))
             continue
+        m_deep = re.search(r"深层节点同步还原：(\d+)\s*处", line)
+        if m_deep:
+            deep_restored = int(m_deep.group(1))
+            continue
+        m_amt = re.search(r"等比缩放金额还原：(\d+)\s*处（按系数\s*÷([0-9.]+)", line)
+        if m_amt:
+            amount_restored_cells = int(m_amt.group(1))
+            amount_scale_factor = m_amt.group(2)
+            continue
 
         if section in ("details", "") and line.startswith("- ") and "->" in line:
             m_it = re.match(r"^-\s*(.+?)\s*->\s*(.+?)（共\s*(\d+)\s*处）$", line)
@@ -344,6 +492,14 @@ def parse_restore_report(report_text: str) -> Dict[str, Any]:
                     "code": m_it.group(1),
                     "target": m_it.group(2),
                     "count": int(m_it.group(3)),
+                })
+        elif section == "fuzzy" and line.startswith("- ") and "->" in line:
+            m_fz = re.match(r"^-\s*(.+?)\s*->\s*(.+?)（共\s*(\d+)\s*处）$", line)
+            if m_fz:
+                fuzzy_items.append({
+                    "raw": m_fz.group(1),
+                    "target": m_fz.group(2),
+                    "count": int(m_fz.group(3)),
                 })
         elif section == "aliases" and line.startswith("- 代号 "):
             alias_notes.append(line[2:].strip())
@@ -357,12 +513,18 @@ def parse_restore_report(report_text: str) -> Dict[str, Any]:
     return {
         "total_restored": total_restored,
         "unique_codes": unique_codes,
+        "exact_restored": exact_restored,
+        "fuzzy_restored": fuzzy_restored,
         "formula_synced": formula_synced,
         "sheets_renamed": sheets_renamed,
+        "deep_restored": deep_restored,
+        "amount_restored_cells": amount_restored_cells,
+        "amount_scale_factor": amount_scale_factor,
         "alias_notes": alias_notes,
         "residual_suspects": residual_suspects,
         "legacy_mask_notes": legacy_mask_notes,
         "restore_items": restore_items,
+        "fuzzy_items": fuzzy_items,
     }
 
 
@@ -750,9 +912,10 @@ class WorkbenchApp:
                 "id": pid,
                 "name": cfg.get("preset_name", fallback_label),
                 "split_enabled": bool(cfg.get("split_enabled", False)),
-                "reversible_tokens": bool(des.get("reversible_tokens", False)),
+                "reversible_tokens": bool(des.get("reversible_tokens", True)),
                 "mask_remark_columns": bool(des.get("mask_remark_columns", False)),
-                "auto_register_new_entities": bool(des.get("auto_register_new_entities", False)),
+                "auto_register_new_entities": bool(des.get("auto_register_new_entities", True)),
+                "scale_amounts": bool(des.get("scale_amounts", False)),
             })
         return result
 
@@ -761,6 +924,12 @@ class WorkbenchApp:
         counts["OTHER"] = 0
         entries: List[Dict[str, Any]] = []
         exists = self.vault_path.exists()
+        scaling_summary: Dict[str, Any] = {
+            "has_factor": False,
+            "project_factor": None,
+            "records_count": 0,
+            "masked": not reveal,
+        }
         if exists:
             vault = engine.ReversibleVault(self.vault_path)
             known = {k for k, _ in VAULT_CATEGORIES}
@@ -775,6 +944,14 @@ class WorkbenchApp:
                     "display_value": orig if reveal else mask_vault_value(cat, orig),
                     "masked": not reveal,
                 })
+            pf = vault.amount_scaling.get("project_factor")
+            recs = vault.amount_scaling.get("records") or {}
+            scaling_summary = {
+                "has_factor": bool(pf),
+                "project_factor": (f"×{pf}" if reveal else "×0.***") if pf else None,
+                "records_count": len(recs),
+                "masked": not reveal,
+            }
         categories = [
             {"code": code, "label": label, "count": counts[code]}
             for code, label in VAULT_CATEGORIES
@@ -789,6 +966,7 @@ class WorkbenchApp:
             "categories": categories,
             "entries": entries[:200],
             "truncated": len(entries) > 200,
+            "amount_scaling": scaling_summary,
         }
 
     def get_status(self) -> Dict[str, Any]:
@@ -805,6 +983,7 @@ class WorkbenchApp:
             "platform": plat_label,
             "python": platform.python_version(),
             "base_dir": str(self.base_dir),
+            "exact_scale_factors": list(engine.EXACT_DECIMAL_FACTORS),
             "presets": self.load_presets_meta(),
             "mapping": {
                 "exists": map_info["exists"],
@@ -818,8 +997,18 @@ class WorkbenchApp:
                 "total": vault_info["total"],
                 "counts": vault_info["counts"],
                 "categories": vault_info["categories"],
+                "amount_scaling": vault_info["amount_scaling"],
             },
         }
+
+    def _get_sandbox_paths(self) -> Tuple[Path, Path]:
+        sb_dir = self.output_root / "_demo_sandbox"
+        sb_dir.mkdir(parents=True, exist_ok=True)
+        sb_map = sb_dir / "演示沙箱映射表.xlsx"
+        if not sb_map.exists():
+            engine.make_mapping_template(sb_map)
+        sb_vault = sb_dir / "演示沙箱还原密钥库.json"
+        return sb_map, sb_vault
 
     def run_desensitize_job(
         self,
@@ -829,6 +1018,9 @@ class WorkbenchApp:
         mask_remark_columns: bool,
         split_enabled: bool,
         auto_register_new_entities: bool,
+        scale_amounts: bool = False,
+        amount_scale_factor: Optional[str] = None,
+        sandbox: bool = False,
     ) -> Dict[str, Any]:
         ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
         job_id = f"des_{ts}_{uuid.uuid4().hex[:6]}"
@@ -846,11 +1038,19 @@ class WorkbenchApp:
         cfg["desensitize"]["reversible_tokens"] = reversible_tokens
         cfg["desensitize"]["mask_remark_columns"] = mask_remark_columns
         cfg["desensitize"]["auto_register_new_entities"] = auto_register_new_entities
+        cfg["desensitize"]["scale_amounts"] = scale_amounts
+        if amount_scale_factor and str(amount_scale_factor).strip().lower() not in ("", "auto", "none", "null"):
+            cfg["desensitize"]["amount_scale_factor"] = str(amount_scale_factor).strip()
+        else:
+            cfg["desensitize"]["amount_scale_factor"] = None
 
         file_results: List[Dict[str, Any]] = []
         all_download_relpaths: List[str] = []
         total_replacements = 0
         total_auto_new = 0
+        total_scaled_cells = 0
+        total_deep_cleaned = 0
+        used_scale_factor: Optional[str] = None
         all_risks: List[str] = []
         any_img_warn = False
         any_img_present = False
@@ -858,7 +1058,11 @@ class WorkbenchApp:
         failed = 0
 
         with self.lock:
-            map_path = self.mappings.ensure_map_file()
+            if sandbox:
+                map_path, active_vault_path = self._get_sandbox_paths()
+            else:
+                map_path = self.mappings.ensure_map_file()
+                active_vault_path = self.vault_path
             for idx, item in enumerate(files, start=1):
                 fname = sanitize_filename(item["filename"], fallback=f"file_{idx}.xlsx")
                 ext = Path(fname).suffix.lower()
@@ -898,7 +1102,7 @@ class WorkbenchApp:
                         out_dir=sub_out,
                         sheet_index=1,
                         no_split=(not split_enabled),
-                        vault_path=self.vault_path,
+                        vault_path=active_vault_path,
                     )
                     report_text = report_path.read_text(encoding="utf-8", errors="replace")
                     stats = parse_desensitize_report(report_text)
@@ -919,6 +1123,10 @@ class WorkbenchApp:
 
                     total_replacements += stats["replacements"]
                     total_auto_new += stats["auto_new"]
+                    total_scaled_cells += stats.get("scaled_cells", 0)
+                    total_deep_cleaned += stats.get("deep_cleaned", 0)
+                    if stats.get("scale_factor"):
+                        used_scale_factor = stats["scale_factor"]
                     all_risks.extend(f"[{fname}] {w}" for w in stats["risk_warnings"])
                     if not stats["image_ok"]:
                         any_img_warn = True
@@ -957,6 +1165,7 @@ class WorkbenchApp:
         result = {
             "ok": succeeded > 0,
             "mode": "desensitize",
+            "sandbox": sandbox,
             "job_id": job_id,
             "output_dir": str(out_dir),
             "preset_id": preset_id,
@@ -966,6 +1175,10 @@ class WorkbenchApp:
             "failed_count": failed,
             "total_replacements": total_replacements,
             "auto_new_count": total_auto_new,
+            "scale_amounts": scale_amounts,
+            "scale_factor": used_scale_factor,
+            "total_scaled_cells": total_scaled_cells,
+            "total_deep_cleaned": total_deep_cleaned,
             "image_status": image_status,
             "risk_warnings": all_risks,
             "has_high_risk": len(all_risks) > 0,
@@ -975,10 +1188,18 @@ class WorkbenchApp:
             "output_xlsx_count": len(all_xlsx),
             "files": file_results,
         }
-        self.jobs[job_id] = {"dir": out_dir, "mode": "desensitize", "created": time.time()}
+        self.jobs[job_id] = {"dir": out_dir, "mode": "desensitize", "sandbox": sandbox, "created": time.time()}
         return result
 
-    def run_restore_job(self, files: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def run_restore_job(
+        self,
+        files: List[Dict[str, Any]],
+        fuzzy_restore: bool = True,
+        restore_amounts: bool = True,
+        restore_text_amounts: bool = False,
+        explicit_scale_factor: Optional[str] = None,
+        sandbox: bool = False,
+    ) -> Dict[str, Any]:
         ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
         job_id = f"res_{ts}_{uuid.uuid4().hex[:6]}"
         job_dir = self.output_root / job_id
@@ -990,17 +1211,27 @@ class WorkbenchApp:
         file_results: List[Dict[str, Any]] = []
         all_download_relpaths: List[str] = []
         total_restored = 0
+        total_exact_restored = 0
+        total_fuzzy_restored = 0
         total_formula_synced = 0
         total_sheets_renamed = 0
+        total_deep_restored = 0
+        total_amount_restored = 0
         all_aliases: List[str] = []
         all_residuals: List[Dict[str, Any]] = []
         all_legacy: List[str] = []
+        all_fuzzy_items: List[Dict[str, Any]] = []
         succeeded = 0
         failed = 0
 
         with self.lock:
-            active_map = self.mappings.map_path if self.mappings.map_path.exists() else None
-            active_vault = self.vault_path if self.vault_path.exists() else None
+            if sandbox:
+                sb_map, sb_vault = self._get_sandbox_paths()
+                active_map = sb_map if sb_map.exists() else None
+                active_vault = sb_vault if sb_vault.exists() else None
+            else:
+                active_map = self.mappings.map_path if self.mappings.map_path.exists() else None
+                active_vault = self.vault_path if self.vault_path.exists() else None
 
             for idx, item in enumerate(files, start=1):
                 fname = sanitize_filename(item["filename"], fallback=f"restore_{idx}.xlsx")
@@ -1037,6 +1268,9 @@ class WorkbenchApp:
                             out_dir=sub_out,
                             map_path=active_map,
                             vault_path=active_vault,
+                            fuzzy_restore=fuzzy_restore,
+                            restore_amounts=restore_amounts,
+                            explicit_scale_factor=explicit_scale_factor,
                         )
                     else:
                         restored_file, report_path = engine.restore_text_file(
@@ -1044,6 +1278,9 @@ class WorkbenchApp:
                             out_dir=sub_out,
                             map_path=active_map,
                             vault_path=active_vault,
+                            fuzzy_restore=fuzzy_restore,
+                            restore_amounts=bool(restore_text_amounts or explicit_scale_factor),
+                            explicit_scale_factor=explicit_scale_factor,
                         )
                     report_text = report_path.read_text(encoding="utf-8", errors="replace")
                     stats = parse_restore_report(report_text)
@@ -1053,9 +1290,15 @@ class WorkbenchApp:
                     all_download_relpaths.extend([rel, rpt_rel])
 
                     total_restored += stats["total_restored"]
+                    total_exact_restored += stats["exact_restored"]
+                    total_fuzzy_restored += stats["fuzzy_restored"]
                     total_formula_synced += stats["formula_synced"]
                     total_sheets_renamed += stats["sheets_renamed"]
+                    total_deep_restored += stats["deep_restored"]
+                    total_amount_restored += stats["amount_restored_cells"]
                     all_aliases.extend(f"[{fname}] {a}" for a in stats["alias_notes"])
+                    for fz in stats.get("fuzzy_items", []):
+                        all_fuzzy_items.append({"file": fname, **fz})
                     for r in stats["residual_suspects"]:
                         all_residuals.append({"file": fname, "token": r["token"], "count": r["count"]})
                     all_legacy.extend(f"[{fname}] {lg}" for lg in stats["legacy_mask_notes"])
@@ -1093,14 +1336,20 @@ class WorkbenchApp:
         result = {
             "ok": succeeded > 0,
             "mode": "restore",
+            "sandbox": sandbox,
             "job_id": job_id,
             "output_dir": str(out_dir),
             "total_files": len(files),
             "succeeded_count": succeeded,
             "failed_count": failed,
             "total_restored": total_restored,
+            "exact_restored": total_exact_restored,
+            "fuzzy_restored": total_fuzzy_restored,
             "formula_synced": total_formula_synced,
             "sheets_renamed": total_sheets_renamed,
+            "deep_restored": total_deep_restored,
+            "amount_restored_cells": total_amount_restored,
+            "fuzzy_items": all_fuzzy_items,
             "alias_notes": all_aliases,
             "residual_suspects": all_residuals,
             "has_residuals": len(all_residuals) > 0,
@@ -1111,7 +1360,7 @@ class WorkbenchApp:
             "output_file_count": len(all_outs),
             "files": file_results,
         }
-        self.jobs[job_id] = {"dir": out_dir, "mode": "restore", "created": time.time()}
+        self.jobs[job_id] = {"dir": out_dir, "mode": "restore", "sandbox": sandbox, "created": time.time()}
         return result
 
     def resolve_job_dir(self, job_id: str) -> Optional[Path]:
@@ -1225,6 +1474,17 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
 
         if path == "/api/status":
             self._send_json(HTTPStatus.OK, self.app.get_status())
+            return
+
+        if path == "/api/demo-sample":
+            demo_bytes = build_synthetic_demo_xlsx()
+            dl_name = "合成演示_客户营收与毛利对账表.xlsx"
+            self._send_bytes(
+                HTTPStatus.OK,
+                demo_bytes,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                {"Content-Disposition": content_disposition_attachment(dl_name)},
+            )
             return
 
         if path == "/api/mappings":
@@ -1358,6 +1618,9 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             mask_remark = parse_bool_field(fields, "mask_remark_columns", bool(des_def.get("mask_remark_columns", True)))
             split_enabled = parse_bool_field(fields, "split_enabled", bool(base_cfg.get("split_enabled", False)))
             auto_reg = parse_bool_field(fields, "auto_register_new_entities", bool(des_def.get("auto_register_new_entities", True)))
+            scale_amounts = parse_bool_field(fields, "scale_amounts", bool(des_def.get("scale_amounts", False)))
+            scale_factor = (fields.get("amount_scale_factor") or [""])[0].strip() or None
+            sandbox = parse_bool_field(fields, "sandbox", False)
 
             result = self.app.run_desensitize_job(
                 files=files,
@@ -1366,8 +1629,53 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
                 mask_remark_columns=mask_remark,
                 split_enabled=split_enabled,
                 auto_register_new_entities=auto_reg,
+                scale_amounts=scale_amounts,
+                amount_scale_factor=scale_factor,
+                sandbox=sandbox,
             )
             self._send_json(HTTPStatus.OK, result)
+            return
+
+        if path == "/api/demo-trial":
+            payload = self._read_json_body()
+            if payload is None:
+                return
+            action = str(payload.get("action", "desensitize")).strip()
+            if action == "desensitize":
+                demo_bytes = build_synthetic_demo_xlsx()
+                result = self.app.run_desensitize_job(
+                    files=[{"filename": "合成演示_客户营收与毛利对账表.xlsx", "data": demo_bytes}],
+                    preset_id="finance",
+                    reversible_tokens=True,
+                    mask_remark_columns=True,
+                    split_enabled=False,
+                    auto_register_new_entities=True,
+                    scale_amounts=True,
+                    amount_scale_factor="0.625",
+                    sandbox=True,
+                )
+                self._send_json(HTTPStatus.OK, result)
+                return
+            if action == "restore":
+                src_job_id = str(payload.get("source_job_id", "")).strip()
+                src_dir = self.app.resolve_job_dir(src_job_id)
+                if not src_dir:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "演示脱敏结果不存在，请先点击一键演示脱敏"})
+                    return
+                xlsx_list = sorted(src_dir.rglob("*.xlsx"))
+                if not xlsx_list:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "未找到演示脱敏表格"})
+                    return
+                target_xlsx = xlsx_list[0]
+                result = self.app.run_restore_job(
+                    files=[{"filename": target_xlsx.name, "data": target_xlsx.read_bytes()}],
+                    fuzzy_restore=True,
+                    restore_amounts=True,
+                    sandbox=True,
+                )
+                self._send_json(HTTPStatus.OK, result)
+                return
+            self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"不支持的演示动作：{action}"})
             return
 
         if path == "/api/restore":
@@ -1376,14 +1684,26 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
                 return
             ctype = self.headers.get("Content-Type", "")
             try:
-                _, files = parse_multipart_form_data(ctype, body)
+                fields, files = parse_multipart_form_data(ctype, body)
             except Exception as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"上传解析失败：{exc}"})
                 return
             if not files:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "请先拖入或选择需要还原的文件"})
                 return
-            result = self.app.run_restore_job(files=files)
+            fuzzy_restore = parse_bool_field(fields, "fuzzy_restore", True)
+            restore_amounts = parse_bool_field(fields, "restore_amounts", True)
+            restore_text_amounts = parse_bool_field(fields, "restore_text_amounts", False)
+            explicit_factor = (fields.get("amount_scale_factor") or [""])[0].strip() or None
+            sandbox = parse_bool_field(fields, "sandbox", False)
+            result = self.app.run_restore_job(
+                files=files,
+                fuzzy_restore=fuzzy_restore,
+                restore_amounts=restore_amounts,
+                restore_text_amounts=restore_text_amounts,
+                explicit_scale_factor=explicit_factor,
+                sandbox=sandbox,
+            )
             self._send_json(HTTPStatus.OK, result)
             return
 

@@ -65,7 +65,7 @@ def main() -> int:
     else:
         picked = pick_files_gui()
         if picked is None:
-            print("[提示] 当前便携 Python 环境未内置 tkinter 文件弹窗，自动为您启动 v3.0 本地 Web 拖放工作台...")
+            print("[提示] 当前便携 Python 环境未内置 tkinter 文件弹窗，自动为您启动 v3.2 本地 Web 拖放工作台...")
             import workbench_server
             return workbench_server.main()
         if not picked:

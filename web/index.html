@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>本地表格双向脱敏与还原工作台 v3.1</title>
+  <title>本地表格双向脱敏与还原工作台 v3.2</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%231D4ED8'%3E%3Cpath d='M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z'/%3E%3Cpath d='M9 12l2 2 4-4' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <style>
     :root {
@@ -1022,7 +1022,7 @@
         </div>
         <div class="brand-title-wrap">
           <h1 class="brand-title">本地表格脱敏与还原工作台</h1>
-          <span class="version-tag" id="versionTag">v3.1</span>
+          <span class="version-tag" id="versionTag">v3.2</span>
         </div>
       </div>
 
@@ -1076,8 +1076,9 @@
           <div class="card-header">
             <div>
               <h2 class="card-title">去程脱敏台 · 拖入原始表格</h2>
-              <p class="card-desc">发给公网 AI 前在本机完成脱敏、清脏列、保图与可逆编码</p>
+              <p class="card-desc">零配置开箱即用：无需提前建映射表，拖入即在本机完成脱敏、保图与可逆编码</p>
             </div>
+            <button type="button" class="btn" id="btnRunDemoTrial" title="在隔离沙箱内用合成财务样表一键演示脱敏与金额缩放，不污染正式密码本">10秒体验示例表</button>
           </div>
 
           <div class="dropzone" id="desDropzone" tabindex="0" role="button" aria-label="拖放或点击选择需要脱敏的 .xlsx 文件">
@@ -1139,10 +1140,32 @@
               <label class="toggle-row">
                 <input type="checkbox" id="optAutoReg" checked />
                 <span class="toggle-text">
-                  <span class="toggle-title">自动收录新客户与个人</span>
-                  <span class="toggle-desc">未在映射表登记的实体自动顺延 KH/GR 编号并写回本机《脱敏映射表.xlsx》</span>
+                  <span class="toggle-title">自动收录新主体（零配置空手即用）</span>
+                  <span class="toggle-desc">未登记的客户/供应商/经销商/个人及表内标准公司全称自动顺延编号并写回本机映射表</span>
                 </span>
               </label>
+
+              <label class="toggle-row">
+                <input type="checkbox" id="optScaleAmounts" />
+                <span class="toggle-text">
+                  <span class="toggle-title">金额等比缩放（保毛利率/增速，回程 0 尾差还原）</span>
+                  <span class="toggle-desc">源头金额按精确十进制系数缩放，百分比 %、数量与乘积/汇总公式结构保持不变</span>
+                </span>
+              </label>
+            </div>
+
+            <div class="field-group" id="scaleFactorGroup" style="display:none; margin-top: calc(var(--space-2) * -1); margin-bottom: var(--space-4);">
+              <label class="field-label" for="desScaleFactor">金额等比缩放系数（倒数均为有限小数，确保往返 0.00 分钱误差）</label>
+              <select id="desScaleFactor" class="select">
+                <option value="">自动复用 / 生成项目系数（跨表多批次勾稽一致）</option>
+                <option value="0.625">固定 ×0.625（推荐 · 倒数 ×1.6 零尾差）</option>
+                <option value="0.8">固定 ×0.8（倒数 ×1.25 零尾差）</option>
+                <option value="0.64">固定 ×0.64（倒数 ×1.5625 零尾差）</option>
+                <option value="0.5">固定 ×0.5（倒数 ×2 零尾差）</option>
+                <option value="0.4">固定 ×0.4（倒数 ×2.5 零尾差）</option>
+                <option value="0.32">固定 ×0.32（倒数 ×3.125 零尾差）</option>
+                <option value="0.25">固定 ×0.25（倒数 ×4 零尾差）</option>
+              </select>
             </div>
 
             <div class="btn-row">
@@ -1207,6 +1230,32 @@
           <div id="resFileQueue" class="file-queue" aria-live="polite"></div>
 
           <div class="form-section">
+            <div class="toggle-list">
+              <label class="toggle-row">
+                <input type="checkbox" id="optFuzzyRestore" checked />
+                <span class="toggle-text">
+                  <span class="toggle-title">兼容 AI 改写代号容错还原（推荐）</span>
+                  <span class="toggle-desc">自动还原 AI 漏写横杠（KH001）、下划线/大小写变形、全角备注括号及唯一无歧义前导零简写</span>
+                </span>
+              </label>
+
+              <label class="toggle-row">
+                <input type="checkbox" id="optRestoreAmounts" checked />
+                <span class="toggle-text">
+                  <span class="toggle-title">自动还原 .xlsx 等比缩放金额</span>
+                  <span class="toggle-desc">自动识别带缩放标记或本机记录的表格并按精确倒数 0 尾差还原（未缩放表格不受影响）</span>
+                </span>
+              </label>
+
+              <label class="toggle-row">
+                <input type="checkbox" id="optRestoreTextAmounts" />
+                <span class="toggle-text">
+                  <span class="toggle-title">同时还原 .md / .txt 报告中的缩放货币金额</span>
+                  <span class="toggle-desc">当 AI 基于缩放后的财务表撰写文字报告时勾选；仅还原带 ¥ / 元 / 万元 的金额，严格豁免 % 比率</span>
+                </span>
+              </label>
+            </div>
+
             <div class="btn-row">
               <button type="button" class="btn btn-success" id="btnRunRestore" style="flex: 1 1 200px;">一键还原真实信息</button>
               <button type="button" class="btn" id="btnClearRestore">清空队列</button>
@@ -1459,6 +1508,12 @@
         }
       }
 
+      function updateScaleFactorVisibility() {
+        $("scaleFactorGroup").style.display = $("optScaleAmounts").checked ? "block" : "none";
+      }
+
+      $("optScaleAmounts").addEventListener("change", updateScaleFactorVisibility);
+
       function syncPresetToggles(presetId) {
         const p = state.presets.find((x) => x.id === presetId);
         if (!p) return;
@@ -1466,6 +1521,8 @@
         $("optMaskRemark").checked = Boolean(p.mask_remark_columns);
         $("optSplit").checked = Boolean(p.split_enabled);
         $("optAutoReg").checked = Boolean(p.auto_register_new_entities);
+        $("optScaleAmounts").checked = Boolean(p.scale_amounts);
+        updateScaleFactorVisibility();
       }
 
       $("desPreset").addEventListener("change", (e) => syncPresetToggles(e.target.value));
@@ -1582,6 +1639,10 @@
           fd.append("mask_remark_columns", $("optMaskRemark").checked ? "true" : "false");
           fd.append("split_enabled", $("optSplit").checked ? "true" : "false");
           fd.append("auto_register_new_entities", $("optAutoReg").checked ? "true" : "false");
+          fd.append("scale_amounts", $("optScaleAmounts").checked ? "true" : "false");
+          if ($("optScaleAmounts").checked && $("desScaleFactor").value) {
+            fd.append("amount_scale_factor", $("desScaleFactor").value);
+          }
 
           const { data } = await apiJson("/api/desensitize", { method: "POST", body: fd });
           renderDesResult(data);
@@ -1599,6 +1660,30 @@
         }
       });
 
+      $("btnRunDemoTrial").addEventListener("click", async () => {
+        const btn = $("btnRunDemoTrial");
+        btn.disabled = true;
+        btn.textContent = "正在生成示例...";
+        try {
+          const { data } = await apiJson("/api/demo-trial", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "desensitize" }),
+          });
+          renderDesResult(data);
+          if (data.ok) {
+            showToast("已在隔离沙箱完成示例表脱敏与 ×0.625 金额缩放（未污染正式密码本）", "success");
+          } else {
+            showToast(data.error || "示例运行失败", "error");
+          }
+        } catch (err) {
+          showToast("示例请求失败：" + err.message, "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "10秒体验示例表";
+        }
+      });
+
       function renderDesResult(data) {
         $("desResultEmpty").style.display = "none";
         const area = $("desResultArea");
@@ -1613,14 +1698,26 @@
         const imgCls = data.image_status === "warning" ? "is-danger" : (data.image_status === "passed" ? "is-success" : "");
         const riskCls = data.has_high_risk ? "is-warn" : "is-success";
 
-        let html = `
+        let html = "";
+        if (data.sandbox) {
+          html += `
+            <div class="callout callout-info" style="display:flex; align-items:center; justify-content:space-between; gap: var(--space-3); flex-wrap:wrap;">
+              <div>
+                <strong>零污染沙箱演示已完成：</strong>客户名、手机号、数电发票号、Sheet 名已脱敏，单价/成本已按 <code>×${escapeHtml(data.scale_factor || "0.625")}</code> 等比缩放，毛利率（40% / 35%）保持不变。
+              </div>
+              <button type="button" class="btn btn-success" data-demo-restore="${escapeHtml(data.job_id)}">送入还原台体验 0 尾差还原 →</button>
+            </div>
+          `;
+        }
+
+        html += `
           <div class="kpi-grid tabular">
             <div class="kpi-card">
               <div class="kpi-label">总替换处数</div>
               <div class="kpi-value">${data.total_replacements}</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">自动新增客户</div>
+              <div class="kpi-label">自动新增主体</div>
               <div class="kpi-value">${data.auto_new_count}</div>
             </div>
             <div class="kpi-card ${imgCls}">
@@ -1633,6 +1730,17 @@
             </div>
           </div>
         `;
+
+        if ((data.scale_amounts && data.total_scaled_cells > 0) || data.total_deep_cleaned > 0) {
+          const notes = [];
+          if (data.scale_amounts && data.total_scaled_cells > 0) {
+            notes.push(`金额等比缩放：<strong>${data.total_scaled_cells}</strong> 处源头金额已乘 <code>×${escapeHtml(data.scale_factor || "")}</code>（百分比与公式结构不变，回程可 0 尾差还原）`);
+          }
+          if (data.total_deep_cleaned > 0) {
+            notes.push(`OOXML 深层死角清理：<strong>${data.total_deep_cleaned}</strong> 处（工作表名 / 形状文本框 / 超链接底层地址 / 超级表或页眉页脚）`);
+          }
+          html += `<div class="callout callout-success">${notes.join("<br/>")}</div>`;
+        }
 
         if (data.risk_warnings && data.risk_warnings.length > 0) {
           html += `
@@ -1773,6 +1881,9 @@
         try {
           const fd = new FormData();
           state.resFiles.forEach((f) => fd.append("files", f, f.name));
+          fd.append("fuzzy_restore", $("optFuzzyRestore").checked ? "true" : "false");
+          fd.append("restore_amounts", $("optRestoreAmounts").checked ? "true" : "false");
+          fd.append("restore_text_amounts", $("optRestoreTextAmounts").checked ? "true" : "false");
           const { data } = await apiJson("/api/restore", { method: "POST", body: fd });
           renderResResult(data);
           if (data.ok) {
@@ -1800,20 +1911,32 @@
 
         const residualCount = (data.residual_suspects || []).length;
         const residualCls = residualCount > 0 ? "is-danger" : "is-success";
+        const fuzzyCnt = data.fuzzy_restored || 0;
+        const amtCnt = data.amount_restored_cells || 0;
+        const deepSyncCnt = (data.sheets_renamed || 0) + (data.deep_restored || 0);
 
-        let html = `
+        let html = "";
+        if (data.sandbox) {
+          html += `
+            <div class="callout callout-info">
+              <strong>沙箱演示还原完成：</strong>全部代号、Sheet 名及等比缩放金额（<code>÷0.625</code> → 2500 / 10000 / 18000）均已 0 尾差还原，您可以下载打开对比，现在即可直接拖入您的真实表格开始使用！
+            </div>
+          `;
+        }
+
+        html += `
           <div class="kpi-grid tabular">
             <div class="kpi-card is-success">
-              <div class="kpi-label">共还原替换</div>
+              <div class="kpi-label">共还原代号${fuzzyCnt > 0 ? `（含容错 ${fuzzyCnt}）` : ""}</div>
               <div class="kpi-value">${data.total_restored} 处</div>
             </div>
-            <div class="kpi-card">
-              <div class="kpi-label">公式条件同步</div>
-              <div class="kpi-value">${data.formula_synced} 处</div>
+            <div class="kpi-card ${amtCnt > 0 ? "is-success" : ""}">
+              <div class="kpi-label">缩放金额 0 尾差还原</div>
+              <div class="kpi-value">${amtCnt} 处</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">工作表名还原</div>
-              <div class="kpi-value">${data.sheets_renamed} 个</div>
+              <div class="kpi-label">公式与深层同步</div>
+              <div class="kpi-value">${(data.formula_synced || 0) + deepSyncCnt} 处</div>
             </div>
             <div class="kpi-card ${residualCls}">
               <div class="kpi-label">疑似残留代号</div>
@@ -1821,6 +1944,19 @@
             </div>
           </div>
         `;
+
+        if (data.fuzzy_items && data.fuzzy_items.length > 0) {
+          html += `
+            <div class="callout callout-info">
+              <p class="callout-title">AI 变形代号容错还原明细（已自动纠偏还原）</p>
+              <ul>
+                ${data.fuzzy_items
+                  .map((f) => `<li><code>${escapeHtml(f.raw)}</code> → <strong>${escapeHtml(f.target)}</strong>（共 ${f.count} 处）</li>`)
+                  .join("")}
+              </ul>
+            </div>
+          `;
+        }
 
         if (residualCount > 0) {
           html += `
@@ -1930,6 +2066,32 @@
       }
 
       function wireResultInteractions(container) {
+        container.querySelectorAll("[data-demo-restore]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const srcJobId = btn.dataset.demoRestore;
+            btn.disabled = true;
+            btn.textContent = "正在沙箱还原...";
+            try {
+              const { data } = await apiJson("/api/demo-trial", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "restore", source_job_id: srcJobId }),
+              });
+              switchTab("restore");
+              renderResResult(data);
+              if (data.ok) {
+                showToast("演示样表已在本地 0 尾差完整还原！", "success");
+              } else {
+                showToast(data.error || "演示还原失败", "error");
+              }
+            } catch (err) {
+              showToast("演示还原请求失败：" + err.message, "error");
+            } finally {
+              btn.disabled = false;
+              btn.textContent = "送入还原台体验 0 尾差还原 →";
+            }
+          });
+        });
         container.querySelectorAll("[data-toggle-drawer]").forEach((btn) => {
           btn.addEventListener("click", () => {
             const target = $(btn.dataset.toggleDrawer);
@@ -2155,6 +2317,15 @@
         $("resVaultCount").textContent = data.total;
 
         const grid = $("vaultCategoryGrid");
+        const sc = data.amount_scaling || {};
+        const scaleCardHtml = `
+          <div class="vault-stat">
+            <div>
+              <div class="vault-stat-label">项目金额缩放系数</div>
+              <div class="vault-stat-code">${sc.has_factor ? `已记录 ${sc.records_count || 0} 批次` : "暂未启用"}</div>
+            </div>
+            <div class="vault-stat-count" style="font-size:18px;">${escapeHtml(sc.project_factor || "—")}</div>
+          </div>`;
         grid.innerHTML = (data.categories || [])
           .map(
             (c) => `
@@ -2166,7 +2337,7 @@
             <div class="vault-stat-count">${c.count}</div>
           </div>`
           )
-          .join("");
+          .join("") + scaleCardHtml;
 
         const entries = data.entries || [];
         if (entries.length === 0) {
