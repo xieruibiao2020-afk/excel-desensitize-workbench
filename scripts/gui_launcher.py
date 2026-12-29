@@ -10,7 +10,7 @@ import os
 import sys
 import traceback
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -20,9 +20,12 @@ if str(SCRIPTS_DIR) not in sys.path:
 import excel_desensitize as engine  # noqa: E402
 
 
-def pick_files_gui() -> List[Path]:
-    import tkinter as tk
-    from tkinter import filedialog
+def pick_files_gui() -> Optional[List[Path]]:
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+    except Exception:
+        return None
 
     root = tk.Tk()
     root.withdraw()
@@ -60,10 +63,15 @@ def main() -> int:
     if args:
         files = [Path(a).expanduser().resolve() for a in args]
     else:
-        files = pick_files_gui()
-        if not files:
+        picked = pick_files_gui()
+        if picked is None:
+            print("[提示] 当前便携 Python 环境未内置 tkinter 文件弹窗，自动为您启动 v3.0 本地 Web 拖放工作台...")
+            import workbench_server
+            return workbench_server.main()
+        if not picked:
             print("未选择文件，已取消。")
             return 0
+        files = picked
 
     cfg_path = BASE_DIR / "presets" / "finance.json"
     map_path = BASE_DIR / "脱敏映射表.xlsx"

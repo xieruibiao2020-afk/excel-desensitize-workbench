@@ -203,7 +203,7 @@ class WorkbenchE2ETest(unittest.TestCase):
         self.assertEqual(status, 200)
         health = json.loads(raw.decode("utf-8"))
         self.assertEqual(health["host"], "127.0.0.1")
-        self.assertEqual(health["version"], "3.0")
+        self.assertEqual(health["version"], wb.APP_VERSION)
         self.assertTrue(wb.check_existing_workbench(self.port, self.kit_dir))
 
         # 占用当前端口时应自动向上探测

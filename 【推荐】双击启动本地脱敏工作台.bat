@@ -5,12 +5,16 @@ set "TOOL_DIR=%~dp0"
 set "TARGET=%TOOL_DIR%scripts\workbench_server.py"
 set "PY_CMD="
 
-for /f "delims=" %%P in ('where python 2^>nul') do (
-    echo "%%P" | findstr /I "WindowsApps" >nul
-    if errorlevel 1 (
-        if not defined PY_CMD (
-            "%%P" --version >nul 2>nul
-            if not errorlevel 1 set "PY_CMD=%%P"
+if exist "%TOOL_DIR%runtime\python-win\python.exe" set "PY_CMD=%TOOL_DIR%runtime\python-win\python.exe"
+
+if not defined PY_CMD (
+    for /f "delims=" %%P in ('where python 2^>nul') do (
+        echo "%%P" | findstr /I "WindowsApps" >nul
+        if errorlevel 1 (
+            if not defined PY_CMD (
+                "%%P" --version >nul 2>nul
+                if not errorlevel 1 set "PY_CMD=%%P"
+            )
         )
     )
 )
@@ -34,7 +38,7 @@ if not defined PY_CMD (
 )
 
 if not defined PY_CMD (
-    echo [ERROR] Python 3 not found. Please install Python 3.9+ first.
+    echo [ERROR] Python 3 not found. Please install Python 3.9+ or use the Win Portable package.
     pause
     exit /b 1
 )
@@ -46,7 +50,7 @@ if "%PY_CMD%"=="py -3" (
 )
 if errorlevel 1 (
     echo.
-    echo [INFO] Workbench exited with an error. Press any key to close.
+    echo [INFO] Process exited with an error. Press any key to close.
     pause
 )
 endlocal

@@ -14,3 +14,7 @@ __pycache__/
 *_已还原成品/
 _workbench_outputs/
 _workbench_backups/
+runtime/
+dist/
+build/
+

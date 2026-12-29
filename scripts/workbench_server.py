@@ -37,15 +37,21 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-SCRIPTS_DIR = Path(__file__).resolve().parent
+if getattr(sys, "frozen", False):
+    BASE_DIR = Path(sys.executable).resolve().parent
+    RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", str(BASE_DIR))).resolve()
+    SCRIPTS_DIR = RESOURCE_DIR
+else:
+    BASE_DIR = Path(__file__).resolve().parent.parent
+    RESOURCE_DIR = BASE_DIR
+    SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import excel_desensitize as engine  # noqa: E402
 
 APP_ID = "excel-desensitize-workbench"
-APP_VERSION = "3.0"
+APP_VERSION = "3.1"
 BIND_HOST = "127.0.0.1"
 DEFAULT_PORT = 18920
 MAX_PORT_SCAN = 80
@@ -362,7 +368,7 @@ class MappingManager:
         self.base_dir = base_dir
         self.lock = lock
         self.map_path = base_dir / "脱敏映射表.xlsx"
-        self.tpl_path = base_dir / "脱敏映射表_模板.xlsx"
+        self.tpl_path = (base_dir / "脱敏映射表_模板.xlsx") if (base_dir / "脱敏映射表_模板.xlsx").exists() else (RESOURCE_DIR / "脱敏映射表_模板.xlsx")
         self.backup_dir = base_dir / "_workbench_backups"
 
     def ensure_map_file(self) -> Path:
@@ -716,8 +722,8 @@ class WorkbenchApp:
     def __init__(self, base_dir: Path, port: int, web_dir: Optional[Path] = None):
         self.base_dir = base_dir.resolve()
         self.port = port
-        self.web_dir = (web_dir or (BASE_DIR / "web")).resolve()
-        self.presets_dir = (self.base_dir / "presets") if (self.base_dir / "presets").exists() else (BASE_DIR / "presets")
+        self.web_dir = (web_dir or (RESOURCE_DIR / "web")).resolve()
+        self.presets_dir = (self.base_dir / "presets") if (self.base_dir / "presets").exists() else (RESOURCE_DIR / "presets")
         self.output_root = self.base_dir / "_workbench_outputs"
         self.output_root.mkdir(parents=True, exist_ok=True)
         self.vault_path = self.base_dir / "本地还原密钥库_绝不上传.json"

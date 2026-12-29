@@ -1,0 +1,190 @@
+name: Build & Verify Portable Releases (Win + Mac)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 3.1)'
+        required: false
+        default: '3.1'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test-windows:
+    name: Windows Portable + PyInstaller Verification
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $v = "${{ github.ref_name }}".TrimStart("v")
+          } elseif ("${{ inputs.version }}" -ne "") {
+            $v = "${{ inputs.version }}"
+          } else {
+            $v = "3.1"
+          }
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Setup Python for builder
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build source and Windows portable packages
+        shell: pwsh
+        run: |
+          python -B scripts/build_portable.py --target source --version "${{ steps.ver.outputs.version }}" --out-dir dist
+          python -B scripts/build_portable.py --target win-portable --version "${{ steps.ver.outputs.version }}" --out-dir dist
+
+      - name: Verify Windows portable package with embedded Python ONLY
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          $zip = "dist/excel-desensitize-workbench-v$ver-win-portable.zip"
+          $dest = Join-Path $env:RUNNER_TEMP "win_portable_verify"
+          if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+          Expand-Archive -Path $zip -DestinationPath $dest -Force
+          $embPy = Join-Path $dest "runtime\python-win\python.exe"
+          if (-not (Test-Path $embPy)) { throw "Embedded python.exe missing!" }
+          Push-Location $dest
+          try {
+            & $embPy --version
+            & $embPy -B -m unittest discover -s tests -v
+            if ($LASTEXITCODE -ne 0) { throw "Embedded Python E2E failed with code $LASTEXITCODE" }
+          } finally {
+            Pop-Location
+          }
+
+      - name: Verify Windows .bat launcher syntax with embedded Python
+        shell: cmd
+        run: |
+          set "DEST=%RUNNER_TEMP%\win_portable_verify"
+          call "%DEST%\【推荐】双击启动本地脱敏工作台.bat" --help
+          if errorlevel 1 exit /b 1
+
+      - name: Build and smoke-test PyInstaller --onedir (IT allowlist/signing option)
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          python -m pip install --upgrade "pyinstaller>=6.0"
+          pyinstaller --clean --noconfirm packaging/pyinstaller_workbench.spec
+          $exe = Resolve-Path "dist\LocalDesensitizeWorkbench\LocalDesensitizeWorkbench.exe"
+          $pyiBase = Join-Path $env:RUNNER_TEMP "pyi_smoke_base"
+          New-Item -ItemType Directory -Path $pyiBase -Force | Out-Null
+          $proc = Start-Process -FilePath $exe -ArgumentList "--port","18945","--no-browser","--no-reuse","--base-dir",$pyiBase -PassThru
+          try {
+            $ok = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              Start-Sleep -Milliseconds 300
+              try {
+                $resp = Invoke-RestMethod -Uri "http://127.0.0.1:18945/api/health" -TimeoutSec 2
+                if ($resp.ok -eq $true -and $resp.host -eq "127.0.0.1") {
+                  $ok = $true
+                  break
+                }
+              } catch {}
+            }
+            if (-not $ok) { throw "PyInstaller executable failed /api/health smoke check" }
+            $html = Invoke-WebRequest -Uri "http://127.0.0.1:18945/" -UseBasicParsing -TimeoutSec 5
+            if ($html.StatusCode -ne 200) { throw "PyInstaller executable index returned $($html.StatusCode)" }
+            Write-Host "[PASS] PyInstaller --onedir executable smoke check passed (HTTP 200)"
+          } finally {
+            if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+          Compress-Archive -Path "dist\LocalDesensitizeWorkbench" -DestinationPath "dist\excel-desensitize-workbench-v$ver-win-pyinstaller-onedir.zip" -Force
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-packages
+          path: dist/*.zip
+
+  build-and-test-macos:
+    name: macOS Portable (arm64 + x64) Verification
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            V="${{ github.ref_name }}"
+            V="${V#v}"
+          elif [[ -n "${{ inputs.version }}" ]]; then
+            V="${{ inputs.version }}"
+          else
+            V="3.1"
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Build macOS arm64 and x64 portable packages
+        shell: bash
+        run: |
+          python3 -B scripts/build_portable.py --target mac-arm64-portable --version "${{ steps.ver.outputs.version }}" --out-dir dist
+          python3 -B scripts/build_portable.py --target mac-x64-portable --version "${{ steps.ver.outputs.version }}" --out-dir dist
+
+      - name: Verify macOS arm64 portable package with embedded Python ONLY
+        shell: bash
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          DEST="$RUNNER_TEMP/mac_portable_verify"
+          rm -rf "$DEST"
+          unzip -q "dist/excel-desensitize-workbench-v${VER}-mac-arm64-portable.zip" -d "$DEST"
+          test -x "$DEST/mac/启动本地脱敏工作台.command"
+          test -x "$DEST/runtime/python-mac/bin/python3"
+          cd "$DEST"
+          ./runtime/python-mac/bin/python3 --version
+          ./runtime/python-mac/bin/python3 -B -m unittest discover -s tests -v
+          ./mac/启动本地脱敏工作台.command --help
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-packages
+          path: dist/*.zip
+
+  publish-release:
+    name: Publish GitHub Release Assets
+    needs: [build-and-test-windows, build-and-test-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          cd release-assets
+          sha256sum *.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          TAG="${{ github.ref_name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/*.zip release-assets/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" release-assets/*.zip release-assets/SHA256SUMS.txt \
+              --title "$TAG 跨平台免装便携版 + PyInstaller 企业分发包" \
+              --generate-notes
+          fi
