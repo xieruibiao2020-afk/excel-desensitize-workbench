@@ -39,9 +39,10 @@ Finance, procurement, sales, and HR teams want to analyze real spreadsheets with
 ## Quick Start
 
 ### Option A: Zero-Setup Portable Package (Recommended for Business Users)
-Download from **[Releases](../../releases/latest)**, unzip to any local folder, and double-click:
-- **Windows**: `【推荐】双击启动本地脱敏工作台.bat` (`win-portable.zip`, ~11 MB, embeds official signed Python 3.12)
-- **macOS (Apple Silicon / Intel)**: `【Mac双击启动】本地脱敏工作台.command` (`mac-arm64-portable.zip` / `mac-x64-portable.zip`)
+Download directly below (or from **[Releases](../../releases/latest)**), unzip to any local folder, and double-click:
+- **Windows (Win10 / Win11)**: **[`Excel-Desensitize-Windows.zip`](../../releases/latest/download/Excel-Desensitize-Windows.zip)** (~11 MB, embeds official signed Python 3.12) → double-click `【推荐】双击启动本地脱敏工作台.bat`
+- **Mac (Apple Silicon M1–M4)**: **[`Excel-Desensitize-Mac.zip`](../../releases/latest/download/Excel-Desensitize-Mac.zip)** (~20 MB) → double-click `【Mac双击启动】本地脱敏工作台.command`
+- **Mac (Older Intel Macs)**: **[`Excel-Desensitize-Mac-Intel.zip`](../../releases/latest/download/Excel-Desensitize-Mac-Intel.zip)** (~19 MB) → double-click `【Mac双击启动】本地脱敏工作台.command`
 
 Your browser opens `http://127.0.0.1:18920` — works completely offline.
 

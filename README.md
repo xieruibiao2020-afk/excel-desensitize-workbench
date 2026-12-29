@@ -36,14 +36,13 @@
 
 ### 第一步：下载对应免装包并双击启动
 
-前往 **[Releases 页面](../../releases/latest)** 下载对应压缩包，解压到桌面或任意本地文件夹：
+前往 **[Releases 页面](../../releases/latest)**（或直接点击下表文件名一键下载），解压到桌面或任意本地文件夹即可使用：
 
-| 使用人群 | 推荐下载包 | 说明 |
+| 你的电脑系统 | 点击直接下载免装包 | 说明 |
 |---|---|---|
-| **Windows 零基础同事（首选）** | `excel-desensitize-workbench-v3.2-win-portable.zip`（约 11 MB） | 内嵌 **Python 官方数字签名** 3.12 便携运行时，**免装 Python、免管理员权限、不报毒**；解压双击 `【推荐】双击启动本地脱敏工作台.bat` 即开 |
-| **macOS Apple Silicon（M 芯片）** | `excel-desensitize-workbench-v3.2-mac-arm64-portable.zip`（约 20 MB） | 内嵌独立 Python 运行时；解压后双击根目录 `【Mac双击启动】本地脱敏工作台.command`（首次若遇系统安全提示，右键点击选「打开」即可自动解除隔离） |
-| **macOS Intel 芯片** | `excel-desensitize-workbench-v3.2-mac-x64-portable.zip`（约 20 MB） | 同上，适配 Intel Mac |
-| **已有 Python 3.9–3.13 / 开发者** | `excel-desensitize-workbench-v3.2-mac-win.zip`（约 110 KB） | 超轻量纯源码包，**零第三方依赖（免 `pip install`）**，Mac / Win / Linux 直接运行 |
+| **Windows 电脑（所有 Win10 / Win11）** | **[`Excel-Desensitize-Windows.zip`](../../releases/latest/download/Excel-Desensitize-Windows.zip)**（约 11 MB） | 内嵌 **Python 官方数字签名**便携引擎，**免装软件、免管理员权限、不报毒**；解压双击 `【推荐】双击启动本地脱敏工作台.bat` 即开 |
+| **苹果电脑（主流 M1–M4 芯片，2020 年后）** | **[`Excel-Desensitize-Mac.zip`](../../releases/latest/download/Excel-Desensitize-Mac.zip)**（约 20 MB） | 内嵌独立运行引擎（含芯片架构自动兼容检测）；解压双击根目录 `【Mac双击启动】本地脱敏工作台.command`（首次若弹窗拦截，右键点一次「打开」即可） |
+| **老款苹果电脑（2020 年前 Intel 芯片）** | **[`Excel-Desensitize-Mac-Intel.zip`](../../releases/latest/download/Excel-Desensitize-Mac-Intel.zip)**（约 19 MB） | 同上，专为老款 Intel 芯片苹果电脑打包 |
 
 > 启动后会自动在默认浏览器打开 `http://127.0.0.1:18920`。刚打开手头还没找表？直接点页面右上角 **「10秒体验示例表」**，即可在零污染隔离沙箱中亲眼跑通一次「脱敏 + `×0.625` 金额缩放 → 0 尾差完整还原」。
 
@@ -97,8 +96,8 @@
 # 运行合成假数据全量端到端测试（覆盖 HTTP API、金额 0 尾差缩放、AI 变形代号容错、OOXML 五大死角与 CLI 回归）
 python3 -B -m unittest discover -s tests -v
 
-# 构建干净跨平台发布包（内置 0 泄密扫描、CRLF/LF 换行符与 macOS 0755 权限位校验）
-python3 scripts/build_portable.py --target source --version 3.2 --out-dir dist
+# 构建干净跨平台免装发布包（内置 0 泄密扫描、CRLF/LF 换行符与 macOS 0755 权限位校验）
+python3 scripts/build_portable.py --target release --out-dir dist
 ```
 
 ---

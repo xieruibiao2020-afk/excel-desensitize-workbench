@@ -25,35 +25,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Resolve version
-        id: ver
-        shell: pwsh
-        run: |
-          if ("${{ github.ref_type }}" -eq "tag") {
-            $v = "${{ github.ref_name }}".TrimStart("v")
-          } elseif ("${{ inputs.version }}" -ne "") {
-            $v = "${{ inputs.version }}"
-          } else {
-            $v = "3.2"
-          }
-          echo "version=$v" >> $env:GITHUB_OUTPUT
-
       - name: Setup Python for builder
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Build source and Windows portable packages
+      - name: Build Windows zero-install package
         shell: pwsh
         run: |
-          python -B scripts/build_portable.py --target source --version "${{ steps.ver.outputs.version }}" --out-dir dist
-          python -B scripts/build_portable.py --target win-portable --version "${{ steps.ver.outputs.version }}" --out-dir dist
+          python -B scripts/build_portable.py --target windows --out-dir dist
 
-      - name: Verify Windows portable package with embedded Python ONLY
+      - name: Verify Windows package with embedded Python ONLY
         shell: pwsh
         run: |
-          $ver = "${{ steps.ver.outputs.version }}"
-          $zip = "dist/excel-desensitize-workbench-v$ver-win-portable.zip"
+          $zip = "dist/Excel-Desensitize-Windows.zip"
           $dest = Join-Path $env:RUNNER_TEMP "win_portable_verify"
           if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
           Expand-Archive -Path $zip -DestinationPath $dest -Force
@@ -75,13 +60,14 @@ jobs:
           call "%DEST%\【推荐】双击启动本地脱敏工作台.bat" --help
           if errorlevel 1 exit /b 1
 
-      - name: Build and smoke-test PyInstaller --onedir (IT allowlist/signing option)
+      - name: Smoke-test PyInstaller --onedir spec (without polluting Release assets)
         shell: pwsh
         run: |
-          $ver = "${{ steps.ver.outputs.version }}"
+          $pyiDist = Join-Path $env:RUNNER_TEMP "pyi_dist"
+          $pyiWork = Join-Path $env:RUNNER_TEMP "pyi_build"
           python -m pip install --upgrade "pyinstaller>=6.0"
-          pyinstaller --clean --noconfirm packaging/pyinstaller_workbench.spec
-          $exe = Resolve-Path "dist\LocalDesensitizeWorkbench\LocalDesensitizeWorkbench.exe"
+          pyinstaller --clean --noconfirm --distpath $pyiDist --workpath $pyiWork packaging/pyinstaller_workbench.spec
+          $exe = Resolve-Path (Join-Path $pyiDist "LocalDesensitizeWorkbench\LocalDesensitizeWorkbench.exe")
           $pyiBase = Join-Path $env:RUNNER_TEMP "pyi_smoke_base"
           New-Item -ItemType Directory -Path $pyiBase -Force | Out-Null
           $proc = Start-Process -FilePath $exe -ArgumentList "--port","18945","--no-browser","--no-reuse","--base-dir",$pyiBase -PassThru
@@ -104,64 +90,61 @@ jobs:
           } finally {
             if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
           }
-          Compress-Archive -Path "dist\LocalDesensitizeWorkbench" -DestinationPath "dist\excel-desensitize-workbench-v$ver-win-pyinstaller-onedir.zip" -Force
 
-      - name: Upload Windows artifacts
+      - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
           name: windows-packages
-          path: dist/*.zip
+          path: dist/Excel-Desensitize-Windows.zip
 
   build-and-test-macos:
-    name: macOS Portable (arm64 + x64) Verification
+    name: macOS Portable (Mac + Mac-Intel) Verification
     runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Resolve version
-        id: ver
+      - name: Build macOS (M-series & Intel) zero-install packages
         shell: bash
         run: |
-          if [[ "${{ github.ref_type }}" == "tag" ]]; then
-            V="${{ github.ref_name }}"
-            V="${V#v}"
-          elif [[ -n "${{ inputs.version }}" ]]; then
-            V="${{ inputs.version }}"
-          else
-            V="3.2"
-          fi
-          echo "version=$V" >> "$GITHUB_OUTPUT"
+          python3 -B scripts/build_portable.py --target mac --out-dir dist
+          python3 -B scripts/build_portable.py --target mac-intel --out-dir dist
 
-      - name: Build macOS arm64 and x64 portable packages
+      - name: Verify macOS (Apple Silicon) package with embedded Python ONLY
         shell: bash
         run: |
-          python3 -B scripts/build_portable.py --target mac-arm64-portable --version "${{ steps.ver.outputs.version }}" --out-dir dist
-          python3 -B scripts/build_portable.py --target mac-x64-portable --version "${{ steps.ver.outputs.version }}" --out-dir dist
-
-      - name: Verify macOS arm64 portable package with embedded Python ONLY
-        shell: bash
-        run: |
-          VER="${{ steps.ver.outputs.version }}"
           DEST="$RUNNER_TEMP/mac_portable_verify"
           rm -rf "$DEST"
-          unzip -q "dist/excel-desensitize-workbench-v${VER}-mac-arm64-portable.zip" -d "$DEST"
+          unzip -q "dist/Excel-Desensitize-Mac.zip" -d "$DEST"
           test -x "$DEST/【Mac双击启动】本地脱敏工作台.command"
           test -x "$DEST/mac/启动本地脱敏工作台.command"
           test -x "$DEST/runtime/python-mac/bin/python3"
           cd "$DEST"
           ./runtime/python-mac/bin/python3 --version
           ./runtime/python-mac/bin/python3 -B -m unittest discover -s tests -v
+          ./【Mac双击启动】本地脱敏工作台.command --help
           ./mac/启动本地脱敏工作台.command --help
+
+      - name: Verify macOS Intel package structure & executable bits
+        shell: bash
+        run: |
+          DEST_INTEL="$RUNNER_TEMP/mac_intel_verify"
+          rm -rf "$DEST_INTEL"
+          unzip -q "dist/Excel-Desensitize-Mac-Intel.zip" -d "$DEST_INTEL"
+          test -x "$DEST_INTEL/【Mac双击启动】本地脱敏工作台.command"
+          test -x "$DEST_INTEL/mac/启动本地脱敏工作台.command"
+          test -x "$DEST_INTEL/runtime/python-mac/bin/python3"
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
           name: macos-packages
-          path: dist/*.zip
+          path: |
+            dist/Excel-Desensitize-Mac.zip
+            dist/Excel-Desensitize-Mac-Intel.zip
 
   publish-release:
-    name: Publish GitHub Release Assets
+    name: Publish Clean GitHub Release Assets
     needs: [build-and-test-windows, build-and-test-macos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
@@ -172,25 +155,29 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Generate SHA256SUMS.txt
+      - name: Print SHA-256 digests in CI log
         shell: bash
         run: |
           cd release-assets
-          sha256sum *.zip > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          sha256sum Excel-Desensitize-*.zip
 
-      - name: Create or update GitHub Release
+      - name: Create or update GitHub Release (3 clean zero-install zips only)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           TAG="${{ github.ref_name }}"
           REPO="${{ github.repository }}"
+          ASSETS=(
+            release-assets/Excel-Desensitize-Windows.zip
+            release-assets/Excel-Desensitize-Mac.zip
+            release-assets/Excel-Desensitize-Mac-Intel.zip
+          )
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/*.zip release-assets/SHA256SUMS.txt --repo "$REPO" --clobber
+            gh release upload "$TAG" "${ASSETS[@]}" --repo "$REPO" --clobber
           else
-            gh release create "$TAG" release-assets/*.zip release-assets/SHA256SUMS.txt \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --repo "$REPO" \
-              --title "$TAG 跨平台免装便携版 + PyInstaller 企业分发包" \
+              --title "$TAG 免装便携版（Windows / Mac）" \
               --generate-notes
           fi

@@ -8,9 +8,9 @@
 
 | 分发场景 | 推荐包型 | 压缩包体积 | 杀软/系统拦截风险 | 维护成本 |
 |---|---|---|---|---|
-| **Windows 财务/行政/采购同事（绝大多数场景）** | **官方便携 Python 内嵌包**<br>`...-win-portable.zip` | 约 **11 MB** | **极低**（内置 Python 官方数字签名运行时，Defender / 360 / 火绒全绿放行） | **极低**（明文 `.py`/`.html`，改逻辑不重编译，CI 自动构建） |
-| **macOS 零基础同事（无 Python 环境）** | **macOS 便携 Python 包**<br>`...-mac-arm64-portable.zip`（M 芯片）<br>`...-mac-x64-portable.zip`（Intel） | 约 **23 MB** | 低（首次按 `mac/首次运行去隔离说明.txt` 执行一行 `xattr` 去隔离即可） | 低（支持 GitHub Actions 自动出包） |
-| **已有 Python 3.9–3.13 的技术/办公电脑** | **源码轻量包**<br>`...-mac-win.zip` | 约 **95 KB** | **零** | 极低 |
+| **Windows 财务/行政/采购同事（绝大多数场景）** | **官方便携 Python 内嵌包**<br>`Excel-Desensitize-Windows.zip` | 约 **11 MB** | **极低**（内置 Python 官方数字签名运行时，Defender / 360 / 火绒全绿放行） | **极低**（明文 `.py`/`.html`，改逻辑不重编译，CI 自动构建） |
+| **macOS 零基础同事（无 Python 环境）** | **macOS 便携 Python 包**<br>`Excel-Desensitize-Mac.zip`（主流 M1–M4）<br>`Excel-Desensitize-Mac-Intel.zip`（老款 Intel） | 约 **19–20 MB** | 低（首次右键「打开」一次即可自动清除隔离属性，内置芯片架构自动兼容检测） | 低（支持 GitHub Actions 自动出包） |
+| **微信 / 飞书本地单包跨系统直传** | **Win + Mac 二合一免装包**<br>`Excel-Desensitize-Win-Mac.zip`（本地可重命名为 `表格脱敏工作台.zip`） | 约 **30 MB** | 低 | **极低**（发包无需先问对方是什么电脑） |
 | **公司 IT 统一加白或持有代码签名证书（需独立 `.exe`）** | **PyInstaller `--onedir` 包**<br>`packaging/pyinstaller_workbench.spec` | 约 **18–25 MB** | 中（**必须配合代码签名或 IT 杀软加白**；严禁改用 `--onefile`） | 中（每次发版需在 Win/Mac 分别编译并重新签名） |
 
 ---
@@ -20,17 +20,20 @@
 无需安装任何第三方依赖，在仓库根目录直接运行纯标准库构建脚本：
 
 ```bash
-# 仅打 Windows 64位免装便携包（内嵌 Python 官方签名 3.12.10 Embeddable）
-python3 scripts/build_portable.py --target win-portable --out-dir dist
+# 仅打 Windows 64位免装便携包 -> dist/Excel-Desensitize-Windows.zip
+python3 scripts/build_portable.py --target windows --out-dir dist
 
-# 仅打 macOS Apple Silicon (M1/M2/M3/M4) 免装便携包
-python3 scripts/build_portable.py --target mac-arm64-portable --out-dir dist
+# 仅打 macOS Apple Silicon (M1–M4) 免装便携包 -> dist/Excel-Desensitize-Mac.zip
+python3 scripts/build_portable.py --target mac --out-dir dist
 
-# 仅打 macOS Intel 免装便携包
-python3 scripts/build_portable.py --target mac-x64-portable --out-dir dist
+# 仅打老款 macOS Intel 免装便携包 -> dist/Excel-Desensitize-Mac-Intel.zip
+python3 scripts/build_portable.py --target mac-intel --out-dir dist
 
-# 一次性构建全部 4 种发布包（源码包 + Win 便携 + Mac arm64/x64 便携）
-python3 scripts/build_portable.py --target all --out-dir dist
+# 一次性构建线上 Release 所需的 3 个极简免装包
+python3 scripts/build_portable.py --target release --out-dir dist
+
+# 构建 Win + Mac 双系统二合一本地直传免装包
+python3 scripts/build_portable.py --target win-mac --out-file ~/Desktop/表格脱敏工作台.zip
 ```
 
 ### 同事拿到便携包后怎么用
