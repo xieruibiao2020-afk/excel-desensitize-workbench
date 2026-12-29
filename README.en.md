@@ -69,3 +69,10 @@ python3 -B -m unittest discover -s tests -v
 - **Zero External Dependencies & Zero External CDNs**: Pure Python standard library backend + self-contained single-file HTML/CSS/JS frontend.
 - **Strict Loopback Binding**: Listens exclusively on `127.0.0.1`.
 - **Local Codebook Isolation**: `脱敏映射表.xlsx` and `本地还原密钥库_绝不上传.json` never leave your machine and are hard-blocked by `.gitignore` and `scripts/build_portable.py`, with anti-shoulder-surfing masking enabled by default in the UI.
+
+---
+
+## License
+
+Released under the **[MIT License](LICENSE)**.
+

@@ -100,3 +100,10 @@ python3 -B -m unittest discover -s tests -v
 # 构建干净跨平台发布包（内置 0 泄密扫描、CRLF/LF 换行符与 macOS 0755 权限位校验）
 python3 scripts/build_portable.py --target source --version 3.2 --out-dir dist
 ```
+
+---
+
+## 开源协议（License）
+
+本项目采用 **[MIT License](LICENSE)** 开源协议，允许个人与企业在保留版权声明的前提下自由使用、修改和内部分发。
+
