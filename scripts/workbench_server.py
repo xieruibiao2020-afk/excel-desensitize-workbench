@@ -1131,7 +1131,8 @@ class WorkbenchApp:
 # ---------------------------------------------------------------------------
 
 class WorkbenchHTTPServer(ThreadingHTTPServer):
-    allow_reuse_address = True
+    # Windows 下 SO_REUSEADDR 允许双进程重复绑定同一端口，关闭后端口探测才可靠
+    allow_reuse_address = (platform.system() != "Windows")
     daemon_threads = True
 
     def __init__(self, server_address: Tuple[str, int], handler_cls, app: WorkbenchApp):
