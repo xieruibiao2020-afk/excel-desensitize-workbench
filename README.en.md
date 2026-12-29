@@ -5,6 +5,11 @@
 > **Local-first, zero-dependency, reversible `.xlsx` desensitization & exact-decimal amount scaling workbench for enterprise LLM workflows (ChatGPT, Claude, DeepSeek, Copilot).**
 > **Preserves Excel floating drawings, WPS `DISPIMG` embedded images, and live formulas — 100% offline on `127.0.0.1`, ready to run out of the box.**
 
+<p align="center">
+  <img src="docs/workbench-hero.png" alt="Excel Desensitize Workbench v3.2 Live Interface" width="880" />
+</p>
+<p align="center"><sub>▲ Live browser workbench running offline on 127.0.0.1 (includes a 10-second isolated sandbox demo)</sub></p>
+
 ---
 
 ## Why Excel Desensitize Workbench?

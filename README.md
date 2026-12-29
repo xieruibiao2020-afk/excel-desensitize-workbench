@@ -5,6 +5,11 @@
 > **把 Excel / WPS 业务表发给公网 AI（ChatGPT / Claude / DeepSeek / 豆包 / 元宝）之前，先在本机离线脱敏与等比缩放；AI 分析完拖回来一键无损还原。**
 > **不丢商品图 · 不坏复杂公式 · 金额往返 0.00 分钱尾差 · 免装 Python 放本地双击马上用。**
 
+<p align="center">
+  <img src="docs/workbench-hero.png" alt="本地表格双向脱敏与还原工作台 v3.2 实机运行界面" width="880" />
+</p>
+<p align="center"><sub>▲ 工具实机运行界面（浏览器打开即用，免敲命令行，内置「10秒体验示例表」零污染沙箱）</sub></p>
+
 ---
 
 ## 为什么做这个工具？
